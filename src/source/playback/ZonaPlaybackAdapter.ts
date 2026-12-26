@@ -50,11 +50,7 @@ const normalizeStreams = (
       continue;
     }
 
-    const quality = String(stream.resolution || stream.quality || '').trim();
-
-    if (!quality) {
-      continue;
-    }
+    const quality = String(stream.resolution || stream.quality || '').trim() || 'Auto';
 
     if (!result.has(url)) {
       result.set(url, {
@@ -273,15 +269,11 @@ const createZonaVoices = (
   >();
 
   for (const stream of streams) {
-    if (stream.isTrailer) {
+    if (stream.isTrailer || !stream.source?.url?.trim()) {
       continue;
     }
 
     const group = getZonaStreamGroup(stream);
-
-    if (!group.translation && !group.language) {
-      continue;
-    }
 
     if (!groups.has(group.key)) {
       groups.set(group.key, {

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   rejectActiveZonaStreamRequest,
@@ -264,6 +264,7 @@ const ZonaStreamProvider = ({
   onReadyChange,
 }: ZonaStreamProviderProps) => {
   const webViewRef = useRef<WebView>(null);
+  const [generation, setGeneration] = useState(0);
 
   const sendRequest = useCallback(
     (request: ZonaStreamRequest) => {
@@ -291,7 +292,7 @@ const ZonaStreamProvider = ({
   );
 
   useEffect(() => {
-    const unregister = registerZonaProviderBridge();
+    const unregister = registerZonaProviderBridge(() => setGeneration((value) => value + 1));
 
     setZonaStreamWebViewSender(sendRequest);
 
@@ -342,7 +343,13 @@ const ZonaStreamProvider = ({
   return (
     <View pointerEvents="none" style={styles.container}>
       <WebView
+        key={generation}
         ref={webViewRef}
+        onRenderProcessGone={() => {
+          setZonaStreamWebViewReady(false);
+          onReadyChange?.(false);
+          rejectActiveZonaStreamRequest('Zona WebView stopped');
+        }}
         source={source}
         javaScriptEnabled
         domStorageEnabled
@@ -362,6 +369,7 @@ const ZonaStreamProvider = ({
           );
         }}
         onHttpError={(event) => {
+          if (event.nativeEvent.url && event.nativeEvent.url !== PLAYER_URL) return;
           setZonaStreamWebViewReady(false);
           onReadyChange?.(false);
 

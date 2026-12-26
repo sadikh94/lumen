@@ -37,3 +37,65 @@ test('dispatch clears the waiting timer and native stream result still resolves 
     assert.equal(callbacks.size, 0);
   } finally { unregister(); globalThis.setTimeout = set; globalThis.clearTimeout = clear; }
 });
+
+test('a new request reloads the provider after a readiness timeout', async () => {
+  const set = globalThis.setTimeout;
+  const clear = globalThis.clearTimeout;
+  const callbacks = new Map<number, () => void>();
+  let id = 0;
+  let requestId = '';
+  let reloads = 0;
+  globalThis.setTimeout = ((callback: () => void) => {
+    const timer = ++id;
+    callbacks.set(timer, () => {
+      callbacks.delete(timer);
+      callback();
+    });
+    return timer;
+  }) as typeof set;
+  globalThis.clearTimeout = ((timer: number) => { callbacks.delete(timer); }) as typeof clear;
+  const unregister = registerZonaProviderBridge(() => {
+    reloads++;
+    setZonaStreamWebViewReady(true);
+  });
+  try {
+    setZonaStreamWebViewSender((request) => { requestId = request.requestId; });
+    const request = { kinopoiskId: 430, episodeKey: null };
+    const waiting = assert.rejects(requestZonaStreamsFromProvider(request), /did not become available/);
+    callbacks.values().next().value!();
+    await waiting;
+
+    const retry = requestZonaStreamsFromProvider(request);
+    assert.equal(reloads, 1);
+    resolveZonaStreamRequest(requestId, []);
+    await retry;
+    assert.equal(callbacks.size, 0);
+  } finally {
+    unregister();
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
+});
+
+test('a stalled first load recovers before the queue deadline', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  let requestId = '';
+  let reloads = 0;
+  const unregister = registerZonaProviderBridge(() => {
+    reloads++;
+    setZonaStreamWebViewReady(true);
+  });
+  try {
+    setZonaStreamWebViewSender((request) => { requestId = request.requestId; });
+    const pending = requestZonaStreamsFromProvider({ kinopoiskId: 430, episodeKey: null });
+    context.mock.timers.tick(8_000);
+    assert.equal(reloads, 1);
+    assert.ok(requestId);
+    resolveZonaStreamRequest(requestId, []);
+    assert.deepEqual(await pending, []);
+    context.mock.timers.tick(30_000);
+    assert.equal(reloads, 1);
+  } finally {
+    unregister();
+  }
+});

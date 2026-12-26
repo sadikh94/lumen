@@ -18,7 +18,7 @@ export const supplementVoices = (zona: FilmVoiceInterface[], rezka: FilmVoiceInt
     ...rezka.filter((voice) => !available.has(voiceKey(voice))).map((voice) => ({
       ...voice, id: 'rezka:' + voice.id, identifier: 'rezka:' + voice.identifier,
       nativeVoiceId: voice.id, playbackSource: 'REZKA' as const, isActive: false,
-      title: voice.title + ' (HDRezka)',
+      title: voice.title?.trim() ? voice.title + ' (HDRezka)' : 'HDRezka',
     })),
   ];
 };

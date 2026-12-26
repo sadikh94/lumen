@@ -168,7 +168,12 @@ app.whenReady().then(async () => {
       catch (error) { sendToMain('webview:event', { id, type: 'error', message: error.message }); }
     });
     child.on('closed', () => { children.delete(id); sendToMain('webview:event', { id, type: 'closed' }); });
-    child.loadURL(remoteURL(url)); return true;
+    child.loadURL(remoteURL(url)).catch(error => {
+      if (children.get(id) === child && !child.isDestroyed() && error.code !== 'ERR_ABORTED') {
+        sendToMain('webview:event', { id, type: 'error', message: error.message });
+      }
+    });
+    return true;
   });
   ipcMain.on('webview:message', (event, message) => {
     const entry = [...children].find(([, child]) => child.webContents === event.sender);

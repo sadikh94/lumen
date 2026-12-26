@@ -71,3 +71,28 @@ test('failed Zona discovery retains available Rezka voices and is retried on nex
   await adapter.getFilmVoices(z);
   assert.equal(calls, 2);
 });
+
+test('Zona retains a single unnamed movie stream without a quality label', async () => {
+  const { default: adapter } = await import('../../src/source/playback/ZonaPlaybackAdapter');
+  const { registerZonaStreamHandler } = await import('../../src/source/playback/ZonaStreamBridge');
+  const stream = {
+    source: { url: 'https://example.org/movie.m3u8', headers: {} },
+    translation: '', language: '', quality: '', resolution: '',
+    isTrailer: false, subtitles: [], parameters: {},
+  };
+  const unregister = registerZonaStreamHandler(async () => [
+    { ...stream, translation: 'Trailer', isTrailer: true },
+    { ...stream, translation: 'Empty', source: { url: '', headers: {} } },
+    stream,
+  ]);
+  try {
+    const movie = { ...film('zona-film', []), hasSeasons: false, externalIds: { kinopoisk: '430' } };
+    const voices = await adapter.getFilmVoices(movie);
+    assert.equal(voices.length, 1);
+    assert.ok(voices[0].title);
+    const video = await adapter.getFilmStreamsByVoice(movie, voices[0]);
+    assert.equal(video.streams[0].url, stream.source.url);
+  } finally {
+    unregister();
+  }
+});

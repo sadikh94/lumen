@@ -5,12 +5,12 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { isRecoverableSourceFailure } from '../src/util/NetworkRecovery';
 
-function ratingsRequest(errorPage: boolean) {
+function rezkaMethod(name: string, errorPage = false) {
   const text = readFileSync('src/api/RezkaApi/index.ts', 'utf8');
   const source = ts.createSourceFile('Rezka.ts', text, ts.ScriptTarget.Latest, true);
   let method: ts.MethodDeclaration | undefined;
   const visit = (node: ts.Node) => {
-    if (ts.isMethodDeclaration(node) && node.name.getText(source) === 'getFilmRatings') method = node;
+    if (ts.isMethodDeclaration(node) && node.name.getText(source) === name) method = node;
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -20,6 +20,17 @@ function ratingsRequest(errorPage: boolean) {
   runInNewContext(ts.transpileModule('globalThis.api = {' + method.getText(source) + '}', {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, context);
+  return context;
+}
+
+test('a movie with an embedded stream and no translator needs no extra request', async () => {
+  const { api } = rezkaMethod('getFilmStreamsByVoice');
+  const video = { streams: [{ url: 'https://example.org/movie.mp4', quality: '720p' }] };
+  assert.equal(await api.getFilmStreamsByVoice({}, { id: '', video }), video);
+});
+
+function ratingsRequest(errorPage: boolean) {
+  const context = rezkaMethod('getFilmRatings', errorPage);
   context.api.postRequest = async () => 'html';
   return context.api.getFilmRatings('123');
 }

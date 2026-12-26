@@ -13,6 +13,21 @@ interface PendingRequest {
   reject: (error: Error) => void;
 }
 
+let reloadProvider: (() => void) | undefined;
+let needsReload = false;
+let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+
+const clearRecovery = () => {
+  clearTimeout(recoveryTimer);
+  recoveryTimer = undefined;
+};
+
+const recoverProvider = () => {
+  clearRecovery();
+  needsReload = false;
+  reloadProvider?.();
+};
+
 let nextRequestId = 1;
 let webViewReady = false;
 let sendRequest: ((request: ZonaStreamRequest) => void) | null = null;
@@ -71,11 +86,11 @@ const processNext = (): void => {
     sendRequest(request);
 
     activeRequestTimeout = setTimeout(() => {
-      const requestId = activeRequestId;
+      const requestId = request.requestId;
 
-      if (!requestId) {
-        return;
-      }
+      if (activeRequestId !== requestId) return;
+      setZonaStreamWebViewReady(false);
+      recoverProvider();
 
       failActiveRequest(
         new Error(
@@ -95,7 +110,9 @@ const processNext = (): void => {
 export const setZonaStreamWebViewReady = (ready: boolean): void => {
   webViewReady = ready;
 
+  needsReload = !ready;
   if (ready) {
+    clearRecovery();
     processNext();
   }
 };
@@ -165,20 +182,30 @@ export const requestZonaStreamsFromProvider = (
       const index = requestQueue.indexOf(pending);
       if (index < 0) return;
       requestQueue.splice(index, 1);
+      if (!webViewReady) needsReload = true;
+      if (!requestQueue.length) clearRecovery();
       reject(new Error('Zona stream provider did not become available within 30 seconds. Try again.'));
     }, ZONA_STREAM_REQUEST_TIMEOUT_MS);
     requestQueue.push(pending);
+    if (!webViewReady && reloadProvider && requestQueue.length === 1) {
+      if (needsReload) recoverProvider();
+      else recoveryTimer = setTimeout(recoverProvider, 8_000);
+    }
 
     processNext();
   });
 
-export const registerZonaProviderBridge = (): (() => void) => {
+export const registerZonaProviderBridge = (reload?: () => void): (() => void) => {
+  reloadProvider = reload;
   const unregister = registerZonaStreamHandler(
     requestZonaStreamsFromProvider,
   );
 
   return () => {
     unregister();
+    clearRecovery();
+    reloadProvider = undefined;
+    needsReload = false;
 
     for (const pending of requestQueue.splice(0)) {
       if (pending.waitingTimeout) clearTimeout(pending.waitingTimeout);

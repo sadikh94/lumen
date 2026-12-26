@@ -1320,6 +1320,11 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   async getFilmStreamsByVoice(film, voice) {
+    // Single-voice movies can embed the video without a translator ID.
+    if (voice.id === '' && voice.video?.streams.some((stream) => stream.url?.trim())) {
+      return voice.video;
+    }
+
     const { id: filmId } = film;
     const {
       id: voiceId,
