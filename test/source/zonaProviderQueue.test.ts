@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  registerZonaProviderBridge, requestZonaStreamsFromProvider,
+  registerZonaProviderBridge, requestZonaStreamsFromProvider, rejectActiveZonaStreamRequest,
   setZonaStreamWebViewReady, setZonaStreamWebViewSender, resolveZonaStreamRequest,
 } from '../../src/component/ZonaStreamProvider/ZonaStreamProvider.container';
 test('a request waiting for Zona runtime readiness times out instead of hanging forever', async () => {
@@ -94,6 +94,30 @@ test('a stalled first load recovers before the queue deadline', async (context) 
     resolveZonaStreamRequest(requestId, []);
     assert.deepEqual(await pending, []);
     context.mock.timers.tick(30_000);
+    assert.equal(reloads, 1);
+  } finally {
+    unregister();
+  }
+});
+
+test('a queued movie survives a renderer failure near the previous deadline', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent: string[] = [];
+  let reloads = 0;
+  const unregister = registerZonaProviderBridge(() => { reloads++; });
+  try {
+    setZonaStreamWebViewSender(request => { sent.push(request.requestId); });
+    setZonaStreamWebViewReady(true);
+    const first = requestZonaStreamsFromProvider({ kinopoiskId: 1, episodeKey: null });
+    const second = requestZonaStreamsFromProvider({ kinopoiskId: 2, episodeKey: null });
+    context.mock.timers.tick(29_000);
+    setZonaStreamWebViewReady(false);
+    rejectActiveZonaStreamRequest('renderer stopped');
+    await assert.rejects(first, /renderer stopped/);
+    context.mock.timers.tick(2_000);
+    setZonaStreamWebViewReady(true);
+    resolveZonaStreamRequest(sent[1], []);
+    assert.deepEqual(await second, []);
     assert.equal(reloads, 1);
   } finally {
     unregister();

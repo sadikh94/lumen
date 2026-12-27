@@ -286,7 +286,9 @@ const ZonaStreamProvider = ({
         throw new Error('Zona WebView is not available');
       }
 
-      webView.injectJavaScript(script);
+      Promise.resolve(webView.injectJavaScript(script)).catch((error) => {
+        rejectZonaStreamRequest(request.requestId, String(error), true);
+      });
     },
     [],
   );

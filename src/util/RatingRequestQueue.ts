@@ -93,7 +93,7 @@ const drainQueue = async () => {
       activeRequests += 1;
       lastRequestStartedAt = Date.now();
 
-      void withDeadline(task.execute(), 20_000)
+      void withDeadline(Promise.resolve().then(() => task.execute()), 20_000)
         .then(task.resolve)
         .catch((error) => {
           cooldowns.set(requestGroup(task.key), { until: error instanceof SourceBlockedError ? error.retryAt ?? Date.now() + 5 * 60_000 : Date.now() + FAILURE_COOLDOWN, error });

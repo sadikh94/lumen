@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
 import { resolveEpisodeSelection } from '../src/util/Player/episodeSelection';
-import { getLastSavedEpisode } from '../src/util/Player/savedTimeUtil';
+import { getLastSavedEpisode, parsePlayerTimeId } from '../src/util/Player/savedTimeUtil';
 
 function recentActions() {
   const text = readFileSync('src/screen/RecentScreen/RecentScreen.container.tsx', 'utf8');
@@ -155,4 +155,32 @@ test('saved episode numbers survive ID rotation, partial player updates and clou
   assert.deepEqual(resolveEpisodeSelection(fresh as any, getLastSavedEpisode(combined), true), {
     seasonId: 'new-token', episodeId: 'new-episode',
   });
+});
+
+test('Recent resumes the sole Rezka voice with an empty translator ID', async () => {
+  const actions = recentActions();
+  actions.voice.id = '';
+  actions.context.sourceRouter.loadFilm = async () => ({ link: 'rezka', voices: [actions.voice] });
+  actions.context.sourceRouter.resolvePreferredFilm = async (film: unknown) => film;
+  actions.context.sourcePlaybackRouter.getAdapterForFilmLink = () => undefined;
+  actions.context.currentService.getFilmStreamsByVoice = async () => ({ streams: [{ url: 'video' }] });
+  const result = await actions.mutationFn({ link: 'rezka' });
+  assert.equal(result.video.streams[0].url, 'video');
+});
+
+test('Drive retains source IDs and empty voice IDs in playback keys', () => {
+  for (const [filmId, voiceId] of [
+    ['430', ''], ['ANIXART:77', '42'], ['film', 'zona:dub%7Cru'], ['ANIXART:77', 'rezka:2'],
+  ]) {
+    const timestampKey = 'season-1-5';
+    assert.deepEqual(parsePlayerTimeId([filmId, voiceId, timestampKey].join(':')),
+      { filmId, voiceId, timestampKey });
+  }
+});
+
+test('restored Zona timestamps retain the complete season slug', () => {
+  const position = getLastSavedEpisode({
+    timestamps: { 'season-1-5': { time: 20, progress: 0.1, updatedAt: 1 } },
+  });
+  assert.deepEqual(position, { seasonId: 'season-1', episodeId: '5' });
 });

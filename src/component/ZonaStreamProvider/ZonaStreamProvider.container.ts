@@ -68,7 +68,24 @@ const failActiveRequest = (error: Error): void => {
 };
 
 const processNext = (): void => {
-  if (!webViewReady || !sendRequest || activeRequest || requestQueue.length === 0) {
+  if (activeRequest || !requestQueue.length) return;
+
+  if (!webViewReady || !sendRequest) {
+    // Only the head of the queue is waiting for provider readiness.
+    const pending = requestQueue[0];
+    if (pending.waitingTimeout !== undefined) return;
+    pending.waitingTimeout = setTimeout(() => {
+      if (requestQueue[0] !== pending) return;
+      requestQueue.shift();
+      needsReload = !webViewReady;
+      clearRecovery();
+      pending.reject(new Error('Zona stream provider did not become available within 30 seconds. Try again.'));
+      processNext();
+    }, ZONA_STREAM_REQUEST_TIMEOUT_MS);
+    if (!webViewReady && reloadProvider) {
+      if (needsReload) recoverProvider();
+      else recoveryTimer = setTimeout(recoverProvider, 8_000);
+    }
     return;
   }
 
@@ -83,14 +100,12 @@ const processNext = (): void => {
   activeRequestId = request.requestId;
 
   try {
-    sendRequest(request);
-
     activeRequestTimeout = setTimeout(() => {
       const requestId = request.requestId;
 
       if (activeRequestId !== requestId) return;
       setZonaStreamWebViewReady(false);
-      recoverProvider();
+      if (!requestQueue.length) recoverProvider();
 
       failActiveRequest(
         new Error(
@@ -98,7 +113,10 @@ const processNext = (): void => {
         ),
       );
     }, ZONA_STREAM_REQUEST_TIMEOUT_MS);
+    sendRequest(request);
   } catch (error) {
+    if (activeRequestId !== request.requestId) return;
+    setZonaStreamWebViewReady(false);
     failActiveRequest(
       error instanceof Error
         ? error
@@ -149,6 +167,7 @@ export const resolveZonaStreamRequest = (
 export const rejectZonaStreamRequest = (
   requestId: string,
   error: string,
+  disconnected = false,
 ): void => {
   if (!activeRequest || activeRequestId !== requestId) {
     return;
@@ -161,6 +180,7 @@ export const rejectZonaStreamRequest = (
   activeRequest = null;
   activeRequestId = null;
 
+  if (disconnected) setZonaStreamWebViewReady(false);
   pending.reject(new Error(error || 'Zona stream request failed'));
   processNext();
 };
@@ -178,20 +198,7 @@ export const requestZonaStreamsFromProvider = (
 ): Promise<ZonaRuntimeStream[]> =>
   new Promise((resolve, reject) => {
     const pending: PendingRequest = { request, resolve, reject };
-    pending.waitingTimeout = setTimeout(() => {
-      const index = requestQueue.indexOf(pending);
-      if (index < 0) return;
-      requestQueue.splice(index, 1);
-      if (!webViewReady) needsReload = true;
-      if (!requestQueue.length) clearRecovery();
-      reject(new Error('Zona stream provider did not become available within 30 seconds. Try again.'));
-    }, ZONA_STREAM_REQUEST_TIMEOUT_MS);
     requestQueue.push(pending);
-    if (!webViewReady && reloadProvider && requestQueue.length === 1) {
-      if (needsReload) recoverProvider();
-      else recoveryTimer = setTimeout(recoverProvider, 8_000);
-    }
-
     processNext();
   });
 

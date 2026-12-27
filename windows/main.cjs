@@ -163,6 +163,11 @@ app.whenReady().then(async () => {
     if (process.env.LUMEN_SMOKE_TEST) child.webContents.on('did-fail-load', (_event, code, description) => console.log('WEBVIEW_LOAD_ERROR ' + code + ' ' + description));
     if (userAgent) child.webContents.setUserAgent(userAgent);
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    child.webContents.on('render-process-gone', (_event, details) => {
+      if (children.get(id) === child) {
+        sendToMain('webview:event', { id, type: 'error', message: details.reason });
+      }
+    });
     child.webContents.on('did-finish-load', async () => {
       try { if (injected) await child.webContents.executeJavaScript(injected); sendToMain('webview:event', { id, type: 'load' }); }
       catch (error) { sendToMain('webview:event', { id, type: 'error', message: error.message }); }

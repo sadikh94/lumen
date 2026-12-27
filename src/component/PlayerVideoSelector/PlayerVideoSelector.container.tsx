@@ -171,8 +171,8 @@ export const PlayerVideoSelectorContainer = forwardRef<PlayerVideoSelectorRef, P
       const voiceData = getSavedVoiceData(saved, voice.id);
       const history = isLocalLibrary && !isOffline
         ? getLocalHistory().find(item => matchesHistoryFilm(item, filmToFilmCard(film))) : undefined;
-      const previousVoice = saved?.lastVoiceId ? voices.find(item => item.id === saved.lastVoiceId) : undefined;
-      const previousData = saved?.lastVoiceId ? getSavedVoiceData(saved, saved.lastVoiceId) : undefined;
+      const previousVoice = saved?.lastVoiceId != null ? voices.find(item => item.id === saved.lastVoiceId) : undefined;
+      const previousData = saved?.lastVoiceId != null ? getSavedVoiceData(saved, saved.lastVoiceId) : undefined;
       const position = history ?? (previousVoice
         ? episodePosition(previousVoice, previousData?.lastSeasonId, previousData?.lastEpisodeId) : {});
       const mapped = resolveEpisodeSelection(voice, position, history?.link === film.link && history.voiceId === voice.id);
@@ -221,7 +221,7 @@ export const PlayerVideoSelectorContainer = forwardRef<PlayerVideoSelectorRef, P
     };
 
     const applySavedSelection = (saved: SavedTime | null) => {
-      if (!saved?.lastVoiceId) {
+      if (saved?.lastVoiceId == null) {
         return;
       }
 
@@ -624,7 +624,7 @@ export const PlayerVideoSelectorContainer = forwardRef<PlayerVideoSelectorRef, P
 
       setSavedTime(storedSavedTime);
       applySavedSelection(storedSavedTime);
-      if (!storedSavedTime?.lastVoiceId || !voices.some(voice => voice.id === storedSavedTime.lastVoiceId)) {
+      if (storedSavedTime?.lastVoiceId == null || !voices.some(voice => voice.id === storedSavedTime.lastVoiceId)) {
         const selection = getSavedSelection(selectedVoice, storedSavedTime);
         setSelectedVoice(previous => ({ ...previous, seasonNumber: selection.seasonNumber }));
         setSelectedSeasonId(selection.seasonId);

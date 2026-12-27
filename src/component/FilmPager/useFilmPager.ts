@@ -179,7 +179,7 @@ export function useFilmPager({
     const itemKey = getItemKey(menuItem);
     const data = queryClient.getQueryData<FilmPagerQueryData>(itemKey);
 
-    if (!data || data.currentPage >= data.totalPages || loadingMoreRef.current[id]) {
+    if (!data || data.currentPage >= data.totalPages || loadingMoreRef.current[id] || refreshingRef.current[id]) {
       return;
     }
 
@@ -189,11 +189,11 @@ export function useFilmPager({
       const nextPage = data.currentPage + 1;
       const { films, totalPages } = await fetchFilms(menuItem, nextPage, sort);
 
-      queryClient.setQueryData<FilmPagerQueryData>(itemKey, (prev) => ({
-        films: (prev?.films ?? []).concat(films),
-        currentPage: nextPage,
-        totalPages,
-      }));
+      queryClient.setQueryData<FilmPagerQueryData>(itemKey, (prev) => {
+        if (!prev || prev.currentPage !== data.currentPage || refreshingRef.current[id]) return undefined;
+
+        return { films: prev.films.concat(films), currentPage: nextPage, totalPages };
+      });
     } catch (error) {
       // paging happens outside the query function, so report it explicitly
       reportQueryError(error);

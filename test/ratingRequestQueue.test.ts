@@ -25,6 +25,10 @@ test('ratings and bookmark metadata share a cooldown after a source failure', as
     assert.equal(await enqueueRatingRequest('ZONA:independent', async () => 'Zona works'), 'Zona works');
     now += 5 * 60_000;
     assert.equal(await enqueueRatingRequest('REZKA:unblocked', async () => 'retry allowed'), 'retry allowed');
+    now += 1000;
+    await assert.rejects(enqueueRatingRequest('REZKA:sync', () => { throw new Error('invalid input'); }), /invalid input/);
+    now += 1000;
+    assert.equal(await enqueueRatingRequest('ZONA:after', async () => 'available'), 'available');
   } finally { Date.now = originalNow; }
 });
 test('blocked responses do not automatically retry; ordinary failures retain one retry', () => {

@@ -116,13 +116,13 @@ export function RecentScreenContainer() {
 
       const lastVoiceId = historyItem?.voiceId ?? saved?.lastVoiceId;
 
-      if (!lastVoiceId && !historyItem) {
+      if (lastVoiceId == null && !historyItem) {
         throw new Error(t('No video available'));
       }
 
       const playback = sourcePlaybackRouter.getAdapterForFilmLink(film.link);
       if (playback) film.voices = await playback.getFilmVoices(film);
-      const voiceData = (lastVoiceId ? saved?.voices?.[lastVoiceId] : null) ?? null;
+      const voiceData = (lastVoiceId != null ? saved?.voices?.[lastVoiceId] : null) ?? null;
       const voice = film.voices.find(({ id }) => id === lastVoiceId)
         ?? film.voices.find(entry => entry.title === historyItem?.voiceTitle)
         ?? film.voices.find(entry => entry.isActive) ?? film.voices[0];

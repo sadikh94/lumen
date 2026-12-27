@@ -101,7 +101,7 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
 
     const lastVoiceId = savedTime?.lastVoiceId ?? localHistoryItem?.voiceId;
 
-    if (!lastVoiceId) {
+    if (lastVoiceId == null) {
       return;
     }
 
@@ -761,7 +761,7 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
     }
 
     const history = localHistory.find(item => matchesHistoryFilm(item, filmToFilmCard(film)));
-    const savedTime = getSavedTime(film) ?? (history?.voiceId ? {
+    const savedTime = getSavedTime(film) ?? (history?.voiceId != null ? {
       filmId: film.id,
       lastVoiceId: history.voiceId,
       voices: { [history.voiceId]: {
@@ -780,7 +780,7 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
     let lastVoiceId: string | null = null;
     let lastVoiceData = null;
 
-    if (savedTime.lastVoiceId) {
+    if (savedTime.lastVoiceId != null) {
       lastVoiceId = savedTime.lastVoiceId;
 
       const voiceData = savedTime.voices[lastVoiceId];
@@ -790,7 +790,7 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
     }
 
     // fallback for backward compatibility
-    if (!lastVoiceId || !lastVoiceData) {
+    if (lastVoiceId == null || !lastVoiceData) {
       for (const voiceId of Object.keys(savedTime.voices)) {
         const voiceData = savedTime.voices[voiceId];
 
@@ -802,23 +802,24 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
       }
     }
 
-    if (!lastVoiceId || !lastVoiceData) {
+    if (lastVoiceId == null || !lastVoiceData) {
       playFilm();
 
       return;
     }
 
     const playback = sourcePlaybackRouter.getAdapterForFilmLink(film.link);
+    let availableVoices = film.voices;
     if (playback) {
-      try { film.voices = await playback.getFilmVoices(film); }
+      try { availableVoices = await playback.getFilmVoices(film); }
       catch (error) { NotificationStore.displayError(error as Error); return; }
     }
     // Find the voice object in the film
-    let voice = film.voices.find((v) => v.id === lastVoiceId);
+    let voice = availableVoices.find((v) => v.id === lastVoiceId);
 
     // see RecentScreen.container.tsx for why a lone voice can carry a different id
-    if (!voice && film.voices.length === 1) {
-      [voice] = film.voices;
+    if (!voice && availableVoices.length === 1) {
+      [voice] = availableVoices;
     }
 
     if (!voice) {

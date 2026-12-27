@@ -10,6 +10,7 @@ import {
   replaceLocalScheduleMarks,
 } from 'Util/LocalLibrary';
 import { replaceAllSavedTimes } from 'Util/Player';
+import { parsePlayerTimeId } from 'Util/Player/savedTimeUtil';
 import { storage } from 'Util/Storage';
 import {
   CloudRecord,
@@ -292,26 +293,16 @@ const restorePlayerTime = (state: CloudSyncState): void => {
       continue;
     }
 
-    const parts = id.split(':');
+    const key = parsePlayerTimeId(id);
+    if (!key) continue;
 
-    if (parts.length < 3) {
-      continue;
-    }
-
-    const filmId = parts[0];
-    const voiceId = parts[1];
-    const timestampKey = parts.slice(2).join(':');
-
-    if (!filmId || !voiceId || !timestampKey) {
-      continue;
-    }
-
+    const { filmId, voiceId, timestampKey } = key;
     let savedTime = savedTimes.get(filmId);
 
     if (!savedTime) {
       savedTime = {
         filmId,
-        voices: {},
+        voices: Object.create(null),
         lastVoiceId: null,
       };
 

@@ -195,6 +195,7 @@ export const CloudSyncProvider = ({
         for (const remoteFile of remoteFiles) {
           const remote =
             await downloadCloudFile<unknown>(remoteFile.id);
+          if (!isSyncGenerationCurrent()) return;
 
           if (!isValidCloudSyncEnvelope(remote)) {
             throw new Error(
@@ -273,6 +274,7 @@ export const CloudSyncProvider = ({
               replicaFile.id,
               envelope,
             );
+            if (!isSyncGenerationCurrent()) return;
           }
         }
 
@@ -281,6 +283,7 @@ export const CloudSyncProvider = ({
         }
 
         const verifiedFiles = await findCloudSyncFiles();
+        if (!isSyncGenerationCurrent()) return;
 
         if (verifiedFiles.length === 0) {
           throw new Error(
@@ -295,6 +298,7 @@ export const CloudSyncProvider = ({
             await downloadCloudFile<unknown>(
               verifiedFile.id,
             );
+          if (!isSyncGenerationCurrent()) return;
 
           if (!isValidCloudSyncEnvelope(verifiedRemote)) {
             throw new Error(
@@ -371,6 +375,7 @@ export const CloudSyncProvider = ({
       setLastSyncAt(syncedAt);
       setLastError(null);
     } catch (error) {
+      if (!isSyncGenerationCurrent()) return;
       const message =
         error instanceof Error ? error.message : String(error);
 

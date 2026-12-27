@@ -3,6 +3,15 @@ import type { FilmVoiceInterface } from 'Type/FilmVoice.interface';
 
 import { EpisodePosition, episodePosition } from './episodeSelection';
 
+export function parsePlayerTimeId(id: string) {
+  // Legacy keys use colons both as separators and inside source IDs.
+  const match = /^((?:ANIXART:|ZONA:)?[^:]+):(.*):([^:]+)$/i.exec(id);
+  if (!match) return null;
+
+  const [, filmId, voiceId, timestampKey] = match;
+  return { filmId, voiceId, timestampKey };
+}
+
 function getLatestTimestamp(
   voice: SavedTimeVoice | null
 ): SavedTimestamp | null {
@@ -59,7 +68,7 @@ export function getLastSavedEpisode(
     return {};
   }
 
-  const separatorIndex = latestKey.indexOf('-');
+  const separatorIndex = latestKey.lastIndexOf('-');
 
   if (separatorIndex <= 0 || separatorIndex >= latestKey.length - 1) {
     return {};
