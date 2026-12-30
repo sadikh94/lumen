@@ -99,7 +99,8 @@ export const ThemedGridComponent = ({
     };
   }, []);
 
-  const { ref, focusKey } = useFocusable<object, View>({
+  const { ref, focusKey, hasFocusedChild } = useFocusable<object, View>({
+    trackChildren: true,
     saveLastFocusedChild: true,
   });
 
@@ -156,11 +157,11 @@ export const ThemedGridComponent = ({
     };
 
     const keyDownListener = (type: SupportedKeys) => {
-      if (type === SupportedKeys.BACKWARD) {
+      if (hasFocusedChild && type === SupportedKeys.BACKWARD) {
         lastRowRef.current = -1;
         // Where focusing the first cell would scroll to anyway, so the scroll
         // and the focus that follows it a few frames later agree.
-        scrollToRow(0);
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
         focusFirstCell();
 
         return true;
@@ -178,7 +179,7 @@ export const ThemedGridComponent = ({
         cancelAnimationFrame(frame);
       }
     };
-  }, [scrollToRow]);
+  }, [hasFocusedChild]);
 
   const renderCell = useCallback(({ item, index }: { item: any; index: number }) => (
     <MemoizedGridCell

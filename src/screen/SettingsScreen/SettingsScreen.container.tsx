@@ -1,4 +1,5 @@
 import { stopTorrentEngine } from 'Util/TorrentEngine';
+import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from '@react-navigation/native';
 import { useConfigContext } from 'Context/ConfigContext';
 import { useServiceContext } from 'Context/ServiceContext';
@@ -108,7 +109,21 @@ export function SettingsScreenContainer() {
   // without any - there is nothing to offer there
   const isVolumeNormalizationSupported = useMemo(() => reactNativeLoudness.isSupported(), []);
 
-  const onConfigUpdate = (key: keyof DeviceConfigType, value: unknown) => {
+  const queryClient = useQueryClient();
+  const onConfigUpdate = async (key: keyof DeviceConfigType, value: unknown) => {
+    if (key === 'guestVideos') {
+      if (value) {
+        try {
+          await currentService.validateGuest();
+        } catch (error) {
+          NotificationStore.displayError(error as Error);
+          return;
+        }
+      }
+      setConfig(key, value);
+      void queryClient.invalidateQueries({ queryKey: ['film'] });
+      return;
+    }
     setConfig(key, value);
     if (key === 'zonaTorrentsEnabled' && value === false) {
       void stopTorrentEngine().catch(error => NotificationStore.displayError(String(error)));

@@ -42,7 +42,7 @@ export const isSolvingAnubis = () => inFlight.size > 0;
  * (`cookiesManager`), which already persists to MMKV, so it is replayed with no
  * extra persistence code.
  */
-export async function solveAnubis(originalUrl: string, bodyText: string, headers?: HeadersInit, rejectedCookies = ''): Promise<boolean> {
+export async function solveAnubis(originalUrl: string, bodyText: string, headers?: HeadersInit, rejectedCookies = '', manager = cookiesManager): Promise<boolean> {
   let url: URL;
 
   try {
@@ -55,21 +55,22 @@ export async function solveAnubis(originalUrl: string, bodyText: string, headers
   const { hostname } = url;
 
   // Coalesce concurrent solves for the same host onto one in-flight attempt.
-  const pending = inFlight.get(hostname);
+  const key = manager === cookiesManager ? hostname : 'guest:' + hostname;
+  const pending = inFlight.get(key);
 
   if (pending) {
     return pending;
   }
 
-  const jar = cookiesManager.get(hostname) || {};
+  const jar = manager.get(hostname) || {};
   if (hasFreshAnubisClearance(jar, rejectedCookies)) {
     return true;
   }
-  cookiesManager.set(hostname, Object.fromEntries(Object.entries(jar).filter(([name]) =>
+  manager.set(hostname, Object.fromEntries(Object.entries(jar).filter(([name]) =>
     !name.includes('anubis') || name.includes('verification'))));
   const controller = new AbortController();
-  return runBoundedChallenge(inFlight, hostname,
-    () => doSolve(origin, hostname, bodyText, originalUrl, headers, rejectedCookies, controller.signal),
+  return runBoundedChallenge(inFlight, key,
+    () => doSolve(origin, hostname, bodyText, originalUrl, manager, headers, rejectedCookies, controller.signal),
     35_000, () => controller.abort());
 }
 
@@ -78,6 +79,7 @@ async function doSolve(
   hostname: string,
   bodyText: string,
   originalUrl: string,
+  manager: typeof cookiesManager,
   headers?: HeadersInit,
   rejectedCookies = '',
   signal?: AbortSignal
@@ -134,7 +136,7 @@ async function doSolve(
       method: 'GET',
       headers: {
         ...baseHeaders,
-        Cookie: anubisPassCookies(buildCookies(hostname), id),
+        Cookie: anubisPassCookies(buildCookies(hostname, manager), id),
       },
       credentials: 'omit',
       redirect: 'manual',
@@ -143,14 +145,14 @@ async function doSolve(
     });
 
     if (signal?.aborted) return false;
-    setCookies(hostname, passRes);
-    if (!hasFreshAnubisClearance(cookiesManager.get(hostname) || {}, rejectedCookies)) {
+    setCookies(hostname, passRes, manager);
+    if (!hasFreshAnubisClearance(manager.get(hostname) || {}, rejectedCookies)) {
       // Android/WSA may follow the redirect natively before exposing its headers.
       const nativeCookies = await reactNativeWebCookies.getCookies(originalUrl).catch(() => '');
       if (signal?.aborted) return false;
       const recovered = freshAnubisAuthCookies(nativeCookies, rejectedCookies);
-      if (Object.keys(recovered).length) cookiesManager.set(hostname, {
-        ...cookiesManager.get(hostname),
+      if (Object.keys(recovered).length) manager.set(hostname, {
+        ...manager.get(hostname),
         ...Object.fromEntries(Object.entries(recovered).map(([name, value]) =>
           [name, { name, value, expires: new Date(Date.now() + 60 * 60_000) }])),
       });
@@ -161,7 +163,7 @@ async function doSolve(
     return false;
   }
 
-  if (!hasFreshAnubisClearance(cookiesManager.get(hostname) || {}, '')) {
+  if (!hasFreshAnubisClearance(manager.get(hostname) || {}, '')) {
     NotificationStore.displayError('[Anubis] clearance cookie not obtained after solving');
 
     return false;

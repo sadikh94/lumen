@@ -5,8 +5,6 @@ const folderName = process.argv[2] || 'Lumen';
 if (!/^Lumen(?:-[A-Za-z0-9-]+)?$/.test(folderName)) throw new Error('Invalid folder name');
 const target = path.join(root, 'dist', 'windows', folderName);
 if (fs.existsSync(target)) throw new Error('Output already exists: ' + target + '. Keep the existing app/data; choose a new output folder before rebuilding.');
-const client = JSON.parse(fs.readFileSync(path.join(__dirname, 'google-desktop-client.json'), 'utf8')).installed;
-if (!client?.client_id || !client?.client_secret) throw new Error('Windows build requires the local Desktop OAuth client');
 fs.mkdirSync(path.dirname(target), { recursive: true });
 const stage = fs.mkdtempSync(path.join(root, 'dist', 'windows-stage-folder-'));
 const config = fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8');

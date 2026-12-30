@@ -53,6 +53,7 @@ import {
 } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { DualSubtitles, SubtitleSelector } from './PlayerSubtitles';
 import { VideoView } from 'react-native-video';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useAppTheme } from 'Theme/context';
@@ -72,7 +73,6 @@ import {
   PLAYER_CONTROLS_ANIMATION,
   PLAYER_CONTROLS_TIMEOUT,
   RewindDirection,
-  SUBTITLES_OFF,
 } from './Player.config';
 import { componentStyles } from './Player.style.atv';
 import { PlayerComponentProps } from './Player.type';
@@ -142,6 +142,8 @@ export function PlayerComponent({
   voice,
   videoTrack,
   selectedSubtitle,
+  secondSubtitle,
+  dualCues,
   qualityOverlayRef,
   subtitleOverlayRef,
   subtitlesStyleOverlayRef,
@@ -199,8 +201,12 @@ export function PlayerComponent({
     playerShowEpisodeName,
     playerShowEpisodeDate,
     playerStoryboard,
+    playerRewindSeconds,
+    playerBackwardRewindSeconds,
     playerSubtitlesCustomStyle,
+    playerDualSubtitles,
   } = useConfigContext();
+  const dualEnabled = playerDualSubtitles && ((video.subtitles?.length ?? 0) > 1 || !!secondSubtitle);
   const { theme } = useAppTheme();
   const styles = useThemedStyles(componentStyles);
   const { focusedElement, updateFocusedElement } = usePlayerContext();
@@ -228,6 +234,14 @@ export function PlayerComponent({
   const getIsScrubbing = useLatest(isScrubbing);
   const onTogglePlayPause = useEffectEvent(() => togglePlayPause());
   const onBackwardToStart = useEffectEvent(() => backwardToStart());
+  const onMediaSeek = useEffectEvent((forward: boolean) => {
+    rewindPosition(forward ? RewindDirection.FORWARD : RewindDirection.BACKWARD,
+      forward ? playerRewindSeconds : playerBackwardRewindSeconds);
+    focusProgressThumb();
+    setShowControls(true);
+    setHideActions(true);
+    setControlsTimeout();
+  });
 
   const controlsAnimation = useAnimatedStyle(() => ({
     opacity: withTiming(
@@ -334,6 +348,11 @@ export function PlayerComponent({
   useEffect(() => {
     const keyDownListener = (type: SupportedKeys) => {
       if (getIsOverlayOpen()) return false;
+
+      if (type === SupportedKeys.MEDIA_FORWARD || type === SupportedKeys.MEDIA_REWIND) {
+        onMediaSeek(type === SupportedKeys.MEDIA_FORWARD);
+        return true;
+      }
 
       if (type === SupportedKeys.BACKWARD) {
         onBackwardToStart();
@@ -753,13 +772,13 @@ export function PlayerComponent({
             { subtitles.length > 0 && (
               <>
                 <PlayerBottomAction
-                  IconComponent={ !selectedSubtitle?.languageCode
+                  IconComponent={ !selectedSubtitle?.languageCode && !secondSubtitle
                     ? ClosedCaption
                     : ClosedCaptionFilled({ color: theme.colors.iconOnContrast }) }
                   action={ openSubtitleSelector }
                   onInteraction={ handleUserInteraction }
                 />
-                { playerSubtitlesCustomStyle && (
+                { (playerSubtitlesCustomStyle || dualEnabled) && (
                   <PlayerBottomAction
                     IconComponent={ Type }
                     action={ handleOpenSubtitlesStyle }
@@ -913,34 +932,23 @@ export function PlayerComponent({
     );
   };
 
-  const renderSubtitlesSelector = () => {
-    const { subtitles = [] } = video;
-
-    return (
-      <ThemedDropdown
-        asOverlay
-        overlayRef={ subtitleOverlayRef }
-        header={ t('Subtitles') }
-        value={ selectedSubtitle?.languageCode ?? SUBTITLES_OFF.value }
-        data={ [
-          SUBTITLES_OFF,
-          ...subtitles.map((subtitle) => ({
-            label: subtitle.name,
-            value: subtitle.languageCode,
-          })),
-        ] }
-        onChange={ handleSubtitleChange }
-        onClose={ closeOverlay }
-      />
-    );
-  };
+  const renderSubtitlesSelector = () => (
+    <SubtitleSelector
+      video={ video }
+      selectedSubtitle={ selectedSubtitle }
+      secondSubtitle={ secondSubtitle }
+      subtitleOverlayRef={ subtitleOverlayRef }
+      handleSubtitleChange={ handleSubtitleChange }
+      closeOverlay={ closeOverlay }
+    />
+  );
 
   // gated on the same two things the action that opens it is, so an overlay that
   // cannot be reached is not mounted either
   const renderSubtitlesStyleSelector = () => {
     const { subtitles = [] } = video;
 
-    if (!subtitles.length || !playerSubtitlesCustomStyle) {
+    if (!subtitles.length || (!playerSubtitlesCustomStyle && !dualEnabled)) {
       return null;
     }
 
@@ -1042,7 +1050,7 @@ export function PlayerComponent({
           next: () => handleNewEpisode(RewindDirection.FORWARD),
         } } : {} }
       />
-      { renderError() }
+      { dualCues && <DualSubtitles player={ player } cues={ dualCues } /> }
       { renderTapSurface() }
       { renderBackground() }
       { renderControls() }

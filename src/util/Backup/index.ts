@@ -1,3 +1,5 @@
+import { reactNativeDownloads } from 'Modules/react-native-downloads';
+import { Platform } from 'react-native';
 import { ApiInterface, ApiInterfaceConfig } from 'Api/type';
 import { DEVICE_CONFIG } from 'Context/ConfigContext';
 import { NOTIFICATIONS_STORAGE } from 'Context/ServiceContext';
@@ -405,6 +407,10 @@ export const exportBackup = async (
   service: ApiInterface
 ): Promise<BackupWriteResult> => {
   const backup = collectBackup(sections, service);
+  if (Platform.OS === 'android' && !await reactNativeDownloads.hasDocumentPicker(true)) {
+    const fileName = await reactNativeDownloads.saveBackup(buildBackupFileName(new Date()), JSON.stringify(backup));
+    return { status: 'ok', fileName };
+  }
 
   let directoryUri: string;
 
@@ -449,7 +455,16 @@ export const exportBackup = async (
 /**
  * Asks for a file with the system picker and reads a backup out of it.
  */
-export const readBackup = async (): Promise<BackupReadResult> => {
+export const fallbackBackupNames = async () => {
+  if (Platform.OS !== 'android' || await reactNativeDownloads.hasDocumentPicker(false)) return null;
+  return reactNativeDownloads.listBackups();
+};
+
+export const readBackup = async (name?: string): Promise<BackupReadResult> => {
+  if (name) {
+    const backup = parseBackupFile(await reactNativeDownloads.readBackup(name));
+    return backup ? { status: 'ok', backup } : { status: 'invalid' };
+  }
   const picked = await File.pickFileAsync({
     mimeTypes: BACKUP_PICKER_MIME_TYPES,
   });

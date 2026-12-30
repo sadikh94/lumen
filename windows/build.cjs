@@ -1,7 +1,5 @@
 const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..'), output = path.join(root, 'dist', 'windows-portable');
-const desktopClient = JSON.parse(fs.readFileSync(path.join(__dirname, 'google-desktop-client.json'), 'utf8')).installed;
-if (!desktopClient || !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(desktopClient.client_id || '') || !desktopClient.client_secret) throw new Error('Windows release requires the registered Desktop OAuth client');
 fs.mkdirSync(output, { recursive: true });
 const stage = fs.mkdtempSync(path.join(root, 'dist', 'windows-stage-'));
 const config = fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8');

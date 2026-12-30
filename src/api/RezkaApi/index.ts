@@ -17,7 +17,7 @@ import { RatingInterface } from 'Type/Rating.interface';
 import { ScheduleItemInterface } from 'Type/ScheduleItem.interface';
 import { VoiceRatingInterface } from 'Type/VoiceRating.interface';
 import { clearWebCookies, getClearanceUserAgent, isSolvingCloudflare } from 'Util/Cloudflare';
-import { buildCookies, cookiesManager, setCookie } from 'Util/Cookies';
+import { buildCookies, cookiesManager, guestCookies, setCookie } from 'Util/Cookies';
 import { decodeHtml } from 'Util/Html';
 import { safeJsonParse } from 'Util/Json';
 import { HTMLElementInterface, parseHtml } from 'Util/Parser';
@@ -118,7 +118,8 @@ type RezkaApiInterface = ApiInterface & {
   loadConfig: () => ApiInterfaceConfig;
 
   // connection
-  getRequest: (query: string, variables?: Variables, options?: { background?: boolean }) => Promise<string>;
+  getHeaders: (includeHeaders?: boolean, guest?: boolean) => Record<string, string>;
+  validateUrl: (url: string, guest?: boolean) => Promise<void>;
   postRequest: (query: string, variables?: Variables) => Promise<string>;
   fetchPage: (query: string, variables?: Variables, options?: { background?: boolean }) => Promise<HTMLElementInterface>;
   postJson: <T>(query: string, variables?: Variables) => Promise<T | null>;
@@ -216,8 +217,8 @@ const RezkaApi: RezkaApiInterface = {
     return this.getConfig('cdn') || this.defaultCDNs[0];
   },
 
-  getHeaders(includeHeaders) {
-    const { hostname } = new URL(this.getProvider());
+  getHeaders(includeHeaders, guest = !!includeHeaders && getGlobalConfig().guestVideos) {
+    const { hostname } = new URL(guest ? this.getConfig('provider') : this.getProvider());
 
     const headers: Record<string, string> = {
       // A provider behind Cloudflare pins its clearance cookie to the user agent that
@@ -228,7 +229,7 @@ const RezkaApi: RezkaApiInterface = {
       'User-Agent': getClearanceUserAgent(hostname) ?? this.getConfig('userAgentNew'),
     };
 
-    if (this.getConfig('officialMode')) {
+    if (!guest && this.getConfig('officialMode')) {
       headers['X-Hdrezka-Android-App'] = '1';
       headers['X-Hdrezka-Android-App-Version'] = '2.2.1';
     }
@@ -236,7 +237,7 @@ const RezkaApi: RezkaApiInterface = {
     // Requests made outside of customFetch (e.g. the native player) don't get
     // the cookie jar applied for them, so attach it explicitly on demand.
     if (includeHeaders) {
-      const cookies = buildCookies(hostname);
+      const cookies = buildCookies(hostname, guest ? guestCookies : cookiesManager);
 
       if (cookies) {
         headers.Cookie = cookies;
@@ -246,17 +247,21 @@ const RezkaApi: RezkaApiInterface = {
     return headers;
   },
 
-  async getRequest(query, variables = {}, options?: { background?: boolean }) {
-    const provider = this.getProvider();
-    const headers = this.getHeaders();
-    const key = JSON.stringify(['GET', provider, query, variables, headers]);
-    return rezkaReadQueue.run(key, (signal) => executeGet(query, provider, headers, variables, signal), options?.background);
+  async getRequest(query, variables = {}, options) {
+    const guest = !!options?.video && getGlobalConfig().guestVideos;
+    const provider = guest ? this.getConfig('provider') : this.getProvider();
+    const headers = this.getHeaders(false, guest);
+    const jar = guest ? guestCookies : cookiesManager;
+    const key = JSON.stringify(['GET', guest, provider, query, variables, headers]);
+    return rezkaReadQueue.run(key, (signal) => executeGet(query, provider, headers, variables, signal, jar), options?.background);
   },
 
   async postRequest(query, variables = {}) {
-    const provider = this.getProvider();
-    const headers = this.getHeaders();
-    const execute = (signal?: AbortSignal) => executePostFormData(`${query}/?t=${Date.now()}`, provider, headers, variables, signal);
+    const guest = query === '/ajax/get_cdn_series' && getGlobalConfig().guestVideos;
+    const provider = guest ? this.getConfig('provider') : this.getProvider();
+    const headers = this.getHeaders(false, guest);
+    const jar = guest ? guestCookies : cookiesManager;
+    const execute = (signal?: AbortSignal) => executePostFormData(`${query}/?t=${Date.now()}`, provider, headers, variables, signal, jar);
     const ratings = query === '/engine/ajax/quick_content.php';
     const suggestions = query === '/engine/ajax/search.php';
     return ratings || suggestions
@@ -277,7 +282,11 @@ const RezkaApi: RezkaApiInterface = {
     return json;
   },
 
-  async validateUrl(url) {
+  validateGuest() {
+    return this.validateUrl(this.getConfig('provider'), true);
+  },
+
+  async validateUrl(url: string, guest: boolean = false) {
     const controller = new AbortController();
     // Checked on a repeat rather than fired once. A provider behind Cloudflare is
     // challenged on first contact and the solve happens inside this very call -- it
@@ -306,9 +315,10 @@ const RezkaApi: RezkaApiInterface = {
       await executeGet(
         url,
         '',
-        this.getHeaders(),
+        this.getHeaders(false, guest),
         {},
-        controller.signal
+        controller.signal,
+        guest ? guestCookies : cookiesManager
       );
     } catch (error) {
       console.error(error);
@@ -909,8 +919,19 @@ const RezkaApi: RezkaApiInterface = {
     // the raw response is kept around: the player payload is only reachable by
     // string search (see below), and re-serializing the parsed tree to get it
     // back would rebuild the whole document for nothing
-    const res = await this.getRequest(link, {}, options);
-    const root = this.parseContent(res);
+    const guest = getGlobalConfig().guestVideos;
+    const videoProvider = guest ? this.getConfig('provider') : this.getProvider();
+    const videoLink = videoProvider === this.getProvider() ? link : updateUrlHost(link, videoProvider);
+    const videoPage = this.getRequest(videoLink, {}, { ...options, video: true });
+    // Only the account page knows the user's bookmarks, ratings and watch history.
+    const [res, accountPage] = await Promise.all([
+      videoPage,
+      guest && this.isSignedIn() ? this.getRequest(link, {}, options) : videoPage,
+    ]);
+    const playerRoot = this.parseContent(res);
+    const root = accountPage === res && videoProvider === this.getProvider()
+      ? playerRoot
+      : this.parseContent(accountPage.replaceAll(videoProvider + '/', this.getProvider() + '/'));
 
     // base data
     const id = root.querySelector('#user-favorites-holder')?.attributes['data-post_id'] ?? '';
@@ -1062,12 +1083,12 @@ const RezkaApi: RezkaApiInterface = {
 
     film.description = root.querySelector('.b-post__description_text')?.rawText.trim();
     film.isPendingRelease = !!root.querySelector('.b-post__go_status');
-    film.isRestricted = !!root.querySelector('.b-player__restricted__block_message');
+    film.isRestricted = !!playerRoot.querySelector('.b-player__restricted__block_message');
     film.isRatingPosted = !!root.querySelector('.b-rating .current');
 
     if (!film.isPendingRelease) {
       // player data
-      root.querySelectorAll('.b-translator__item').forEach((el) => {
+      playerRoot.querySelectorAll('.b-translator__item').forEach((el) => {
         const voice: FilmVoiceInterface = {
           id: el.attributes['data-translator_id'],
           identifier: '',
@@ -1086,14 +1107,14 @@ const RezkaApi: RezkaApiInterface = {
 
         film.voices.push({
           ...voice,
-          ...(voice.isActive ? parseSeasons(root) : {}),
+          ...(voice.isActive ? parseSeasons(playerRoot) : {}),
         });
       });
 
       const { voices } = film;
 
       if (!voices.length) {
-        const isMovie = root.querySelector('meta[property=og:type]')?.attributes.content?.includes('video.movie');
+        const isMovie = playerRoot.querySelector('meta[property=og:type]')?.attributes.content?.includes('video.movie');
         const stringedDoc = res;
 
         if (isMovie) {
@@ -1106,7 +1127,7 @@ const RezkaApi: RezkaApiInterface = {
 
           const video: FilmVideoInterface = {
             streams: parseStreams(jsonObject.streams),
-            storyboardUrl: jsonObject.thumbnails ? this.getProvider() + jsonObject.thumbnails : undefined,
+            storyboardUrl: jsonObject.thumbnails ? videoProvider + jsonObject.thumbnails : undefined,
             subtitles: parseSubtitles(
               jsonObject.subtitle,
               jsonObject.subtitle_def,
@@ -1136,7 +1157,7 @@ const RezkaApi: RezkaApiInterface = {
             isAds: '0',
             isActive: true,
             isPremium: false,
-            ...parseSeasons(root),
+            ...parseSeasons(playerRoot),
           });
         }
       }
@@ -1786,7 +1807,7 @@ const RezkaApi: RezkaApiInterface = {
     const result = {
       streams: this.modifyCDN(streams),
       subtitles,
-      storyboardUrl: json.thumbnails ? this.getProvider() + json.thumbnails : undefined,
+      storyboardUrl: json.thumbnails ? (getGlobalConfig().guestVideos ? this.getConfig('provider') : this.getProvider()) + json.thumbnails : undefined,
     };
 
     return result;

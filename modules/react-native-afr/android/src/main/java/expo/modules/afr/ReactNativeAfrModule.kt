@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Build
+import expo.modules.kotlin.functions.Queues
 import androidx.core.os.bundleOf
 import androidx.media3.common.util.UnstableApi
 import expo.modules.kotlin.modules.Module
@@ -24,6 +26,17 @@ class ReactNativeAfrModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("ReactNativeAfr")
+
+    AsyncFunction("getCutouts") {
+      val view = appContext.activityProvider?.currentActivity?.window?.decorView
+      if (Build.VERSION.SDK_INT < 28 || view == null) emptyList<Map<String, Double>>()
+      else {
+        val density = view.resources.displayMetrics.density.toDouble()
+        view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty().map {
+          mapOf("x" to it.exactCenterX() / density, "top" to it.top / density, "bottom" to it.bottom / density)
+        }
+      }
+    }.runOnQueue(Queues.MAIN)
 
     OnCreate {
       // Registering is what the base class constructor does. react-native-video's registry

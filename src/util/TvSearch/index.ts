@@ -1,5 +1,7 @@
 import { buildFilmDeepLink } from 'Api/linking';
 import { ApiInterface } from 'Api/type';
+import { getGlobalConfig } from 'Context/ConfigContext';
+import { resolveSiteImage } from 'Util/Film/siteImages';
 import { reactNativeTvSearch, TvSearchResult } from 'Modules/react-native-tv-search';
 import { FilmCardInterface } from 'Type/FilmCard.interface';
 
@@ -21,7 +23,7 @@ const YEAR_REGEXP = /\b(?:19|20)\d{2}\b/;
  */
 const CONTENT_TYPE = 'video/mp4';
 
-const toSearchResult = (film: FilmCardInterface): TvSearchResult => {
+const toSearchResult = (film: FilmCardInterface, service: ApiInterface): TvSearchResult => {
   const year = film.subtitle.match(YEAR_REGEXP)?.[0];
 
   return {
@@ -31,7 +33,7 @@ const toSearchResult = (film: FilmCardInterface): TvSearchResult => {
     title: film.title,
     intentData: buildFilmDeepLink(film.link),
     subtitle: film.subtitle || undefined,
-    posterUri: film.poster || undefined,
+    posterUri: film.poster ? resolveSiteImage(film.poster, service, getGlobalConfig().imagesFromMirror) : undefined,
     contentType: CONTENT_TYPE,
     productionYear: year ? Number(year) : undefined,
   };
@@ -64,7 +66,7 @@ export const runTvSearchQuery = async (service: ApiInterface, query: string): Pr
     // a card with no link has nothing to open, and the search UI would still show it
     .filter(({ link }) => !!link)
     .slice(0, TV_SEARCH_RESULTS_LIMIT)
-    .map(toSearchResult);
+    .map(film => toSearchResult(film, service));
 
   await reactNativeTvSearch.publishResults(trimmed, results);
 

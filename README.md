@@ -1,40 +1,36 @@
-# Lumen app
+# Lumen
 
-Lumen App is an application to view films on TV and Mobile. This application is unofficial and the administration of the rezka site has nothing to do with it!
+Lumen объединяет каталоги Zona, HDRezka и Anixart в одном приложении для Android, Android TV, Google TV и Windows 11 x64. В этом [форке](https://github.com/sadikh94/lumen) можно искать фильмы и сериалы сразу в нескольких источниках, менять озвучку и продолжать просмотр на другом устройстве.
 
-## Features
+[Скачать последнюю версию](https://github.com/sadikh94/lumen/releases/latest) · [Все релизы](https://github.com/sadikh94/lumen/releases) · [Сборка для Windows](windows/README.md)
 
-- ⭐️ Full support for TV!
-- ⭐️ Custom player!
-- Account authorization
-- Bookmarks
-- Comments
+## Установка
 
-And more!
+- **Android 7.0 и новее, Android TV и Google TV.** Если не знаете архитектуру устройства, скачайте APK с окончанием **universal.apk**. Для меньшего размера выберите сборку для своего процессора.
+- **Windows 11 x64.** Запустите EXE из релиза и выберите папку или распакуйте ZIP целиком. Запускайте Lumen.exe из этой папки. Для MyDockFinder закрепите созданный при первом запуске Lumen.lnk и сохраняйте путь при обновлениях.
+- **Обновление Windows.** Закройте приложение и сделайте копию папки data. Обновите файлы в той же папке, сохранив data, где находятся настройки и локальная библиотека.
 
-##  Compatibility
-Lumen app requires Android 7.0 or above and it should work on any android device:
+## Возможности
 
-- Mobile phones, Tablets
-- Android TVs & Google TVs
-- TV boxes running Android
+- Общий поиск с фильтрами по жанрам, годам и странам. Совпадающие карточки объединяются с сохранением доступных источников.
+- Настраиваемые вкладки главной, плитка и список, рейтинги, сведения о сериях, подборки, телешоу, ТВ и радио.
+- Папки закладок, история просмотра, обновления серий и загрузки.
+- Плеер с выбором качества, озвучки, сезона и серии. Две дорожки субтитров с отдельными настройками оформления.
+- Управление с пульта, клавиатуры и мыши. На Windows доступны мини-плеер поверх окон и полноэкранный режим по F11.
+- Резервные копии и синхронизация через Google Drive. Для нового подключения в Windows нужен собственный JSON Google OAuth типа Desktop app. Разные проекты Google Cloud используют разные хранилища. Для переноса между ними используйте экспорт и импорт файла.
+- Русский, украинский и английский интерфейсы.
 
-## Roadmap
+## Интерфейс
 
-See [issues](https://github.com/falcofemoralis/lumen/issues)
+Снимки сделаны в Windows-версии Lumen 1.7.0. Доступность контента и озвучек зависит от подключённых источников.
 
-## Screenshots
+### Режим ТВ с боковой навигацией
 
-|Mobile|TV|
-|:-------------------------:|:-------------------------:|
-|<img src="https://github.com/user-attachments/assets/082d5657-3244-460c-9642-dd0b2cb2a226" width="50%" />|<img src="https://github.com/user-attachments/assets/6089da28-8cd7-4f14-97e4-ddc8ff279320" width="100%" />
-|<img src="https://github.com/user-attachments/assets/1a9b52ca-754c-42b6-91f4-d0dafde4ee3a" width="50%" />|<img src="https://github.com/user-attachments/assets/10dd3f1a-2f18-4f78-b57a-0b42eea57b23" width="100%" />
-|<img src="https://github.com/user-attachments/assets/c2a23cb6-7743-497c-8f6f-22aa8357b00c" width="50%" />|<img src="https://github.com/user-attachments/assets/8865a503-a599-4ab0-af34-013d99d4e00d" width="100%" />
-|<img src="https://github.com/user-attachments/assets/2bc4e871-c674-4feb-a426-a664dfda13a7" width="50%" />|<img src="https://github.com/user-attachments/assets/d5022c20-3997-4f59-8040-03c7e031e47b" width="100%" />
-|<img src="https://github.com/user-attachments/assets/02a4ba06-37f7-4a97-ac56-4b154c6cd85c" width="50%" />|<img src="https://github.com/user-attachments/assets/8e4de4c5-3802-463a-99d6-55b257e7c77f" width="100%" />
-|<img src="https://github.com/user-attachments/assets/b4670fe4-a0dd-4c42-8346-a99887b04ca0" width="100%" />|<img src="https://github.com/user-attachments/assets/5e0928c1-7ea9-48ce-ac12-3ee584eb5218" width="100%" />
-|<img src="https://github.com/user-attachments/assets/74c3462e-fdd4-49a2-a9b4-3655e6b3e239" width="50%" />|<img src="https://github.com/user-attachments/assets/200036d9-6ee6-4eb8-a275-7d02bb5b80c0" width="100%" />
-|<img src="https://github.com/user-attachments/assets/d622d6e4-686c-47f0-8d9a-03c1ba73cb2a" width="50%" />|<img src="https://github.com/user-attachments/assets/2ba0f076-0a58-43cd-b97e-428ff0312677" width="100%" />
+![Главная Lumen в режиме ТВ](docs/screenshots/windows-tv.png)
+
+### Мобильный интерфейс с нижней навигацией
+
+![Главная Lumen с нижней навигацией](docs/screenshots/windows-mobile.png)
 
 ## License
 

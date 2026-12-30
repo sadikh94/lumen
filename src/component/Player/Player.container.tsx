@@ -9,6 +9,8 @@ import { usePlayerProgressActions } from 'Context/PlayerProgressContext';
 import { useServiceContext } from 'Context/ServiceContext';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useAutoFrameRateAction } from 'Hooks/useAutoFrameRate';
+import { resolveSiteImage } from 'Util/Film/siteImages';
+import { useDualSubtitles } from 'Hooks/useDualSubtitles';
 import { useLocalBookmarks } from 'Hooks/useLocalLibrary';
 import { useVideoPlayerState } from 'Hooks/useVideoPlayerState';
 import { useVolumeNormalizationAction } from 'Hooks/useVolumeNormalization';
@@ -42,6 +44,7 @@ import { createMasterPlaylist, getQualityFromResolution } from 'Util/Hls';
 import { getLocalBookmarksForFilm, upsertLocalHistoryItem } from 'Util/LocalLibrary';
 import { ContentSource, sourcePlaybackRouter } from '../../source';
 import { resolveAdjacentEpisode } from 'Util/Player/episodeNavigation';
+import { chooseMainSubtitle, chooseSecondSubtitle } from 'Util/Player/subtitles';
 import { setIntervalSafe } from 'Util/Misc';
 import {
   applyPlayerDefaults,
@@ -109,6 +112,11 @@ export function PlayerContainer({
     playerBackBufferTimeSetting,
     playerDefaultAspectRatio,
     playerDefaultSpeed,
+    imagesFromMirror,
+    playerDualSubtitles,
+    playerSubtitlesLanguage,
+    playerSecondSubtitlesLanguage,
+    setConfig,
   } = useConfigContext();
   const navigation = useNavigation();
   const { updateSelectedVoice } = usePlayerContext();
@@ -131,8 +139,12 @@ export function PlayerContainer({
   const [overlayQuality, setOverlayQuality] = useState<string>(
     storedQuality !== MAX_QUALITY.value ? defaultQuality : MAX_QUALITY.value
   );
-  const [selectedSubtitle, setSelectedSubtitle] = useState<SubtitleInterface|undefined>(
-    selectedVideo.subtitles?.find(({ isDefault }) => isDefault)
+  const mainOff = useRef(false);
+  const [selectedSubtitle, setSelectedSubtitle] = useState(() => chooseMainSubtitle(
+    video.subtitles, playerDualSubtitles, playerSubtitlesLanguage, false,
+  ));
+  const secondSubtitle = chooseSecondSubtitle(
+    selectedVideo.subtitles, playerDualSubtitles, playerSecondSubtitlesLanguage, selectedSubtitle,
   );
   const [selectedCDN, setSelectedCDN] = useState<string>(currentService.getCDN());
   const [isAutomaticCDN, setIsAutomaticCDN] = useState<boolean>(currentService.getConfig('autoCdn'));
@@ -277,6 +289,11 @@ export function PlayerContainer({
     return (selectedStream && 'headers' in selectedStream ? selectedStream.headers : undefined) ?? currentService.getHeaders(true);
   }, [isOffline, currentService, isLive]);
 
+  const dualCues = useDualSubtitles(
+    selectedSubtitle?.url, secondSubtitle?.url,
+    secondSubtitle ? getStreamHeaders(selectedVideo, selectedQuality) : undefined, isOffline,
+  );
+
   const videoUrl = useMemo(() => {
     if (isOffline) {
       const { url } = getPlayerStream(video, selectedQuality);
@@ -311,13 +328,15 @@ export function PlayerContainer({
     uri: url,
     bufferConfig: getBufferConfig(quality, playerBufferTimeSetting, playerBackBufferTimeSetting),
     externalSubtitles: getExternalSubtitles(videoArg, isOffline),
-    metadata: getPlayerMetadata(film, voiceArg),
+    metadata: getPlayerMetadata({ ...film, poster: resolveSiteImage(film.poster, currentService, imagesFromMirror) }, voiceArg),
     headers: getStreamHeaders(videoArg, quality),
   }), [
     playerBufferTimeSetting,
     playerBackBufferTimeSetting,
     isOffline,
     film,
+    currentService,
+    imagesFromMirror,
     getStreamHeaders,
   ]);
 
@@ -508,6 +527,10 @@ export function PlayerContainer({
   }, [player]);
 
   useEffect(() => {
+    applySubtitle(dualCues ? undefined : selectedSubtitle);
+  }, [applySubtitle, dualCues, selectedSubtitle]);
+
+  useEffect(() => {
     activateKeepAwakeAsync(AWAKE_TAG);
     createUpdateTimeTimeout();
 
@@ -638,7 +661,7 @@ export function PlayerContainer({
     setSelectedVideo(newVideo);
     setSelectedVoice(newVoice);
     resetUpdateTimeTimeout();
-    setSelectedSubtitle(newVideo.subtitles?.find(({ isDefault }) => isDefault));
+    setSelectedSubtitle(chooseMainSubtitle(newVideo.subtitles, playerDualSubtitles, playerSubtitlesLanguage, mainOff.current));
     updateSelectedVoice(film.id, newVoice);
     updatePlayerStream(newVideo, selectedQuality, newVoice, carriedTime);
   };
@@ -776,7 +799,7 @@ export function PlayerContainer({
 
         setPlaybackFailed(false);
         setSelectedVideo(newVideo);
-        setSelectedSubtitle(newVideo.subtitles?.find(({ isDefault }) => isDefault));
+        setSelectedSubtitle(chooseMainSubtitle(newVideo.subtitles, playerDualSubtitles, playerSubtitlesLanguage, mainOff.current));
         updatePlayerStream(newVideo, selectedQuality, selectedVoice, resumeTime);
       } catch (error) {
         NotificationStore.displayError(error as Error);
@@ -792,6 +815,8 @@ export function PlayerContainer({
     getFreshEpisodeVideo,
     hasPlaybackError,
     isLive,
+    playerDualSubtitles,
+    playerSubtitlesLanguage,
     selectedVideo,
     isOffline,
     player,
@@ -951,7 +976,7 @@ export function PlayerContainer({
     // a source that loads clears the failure the previous one was held against
     handledErrorQuality.current = null;
     updateVideoSize(width, height);
-    applySubtitle(selectedSubtitle);
+    applySubtitle(dualCues ? undefined : selectedSubtitle);
   });
 
   useEvent(player, 'onBandwidthUpdate', ({ width, height }: BandwidthData) => {
@@ -1221,7 +1246,14 @@ export function PlayerContainer({
     qualityOverlayRef.current?.close();
   };
 
-  const handleSubtitleChange = (item: DropdownItem) => {
+  const handleSubtitleChange = (item: DropdownItem, second = false) => {
+    if (second) {
+      setConfig('playerSecondSubtitlesLanguage', item.value);
+      subtitleOverlayRef.current?.close();
+
+      return;
+    }
+
     const { value: languageCode } = item;
 
     if ((selectedSubtitle?.languageCode ?? SUBTITLES_OFF.value) === languageCode) {
@@ -1238,8 +1270,16 @@ export function PlayerContainer({
       return;
     }
 
+    if (playerDualSubtitles) {
+      mainOff.current = !newSubtitle;
+      setConfig('playerSubtitlesLanguage', languageCode);
+      if (secondSubtitle && secondSubtitle.languageCode === languageCode) {
+        setConfig('playerSecondSubtitlesLanguage', selectedSubtitle?.languageCode ?? '');
+      }
+    }
+
     setSelectedSubtitle(newSubtitle);
-    applySubtitle(newSubtitle);
+
     updateTime();
 
     subtitleOverlayRef.current?.close();
@@ -1327,6 +1367,8 @@ export function PlayerContainer({
     videoTrack: selectedVideoTrack,
     selectedQuality,
     selectedSubtitle,
+    secondSubtitle,
+    dualCues,
     qualityOverlayRef,
     subtitleOverlayRef,
     subtitlesStyleOverlayRef,

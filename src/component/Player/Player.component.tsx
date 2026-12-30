@@ -1,3 +1,4 @@
+import { reactNativeAfr } from 'Modules/react-native-afr';
 import { BookmarksOverlay } from 'Component/BookmarksOverlay';
 import { CommentsOverlay } from 'Component/CommentsOverlay';
 import { Loader } from 'Component/Loader';
@@ -60,6 +61,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoView } from 'react-native-video';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useAppTheme } from 'Theme/context';
@@ -80,8 +82,8 @@ import {
   PLAYER_CONTROLS_TIMEOUT,
   PlayerSlideControl,
   RewindDirection,
-  SUBTITLES_OFF,
 } from './Player.config';
+import { DualSubtitles, SubtitleSelector } from './PlayerSubtitles';
 import { componentStyles, MiddleActionVariant } from './Player.style';
 import { DoubleTapAction, PlayerComponentProps } from './Player.type';
 import { PlayerSlideIndicator } from './PlayerSlideIndicator';
@@ -124,6 +126,8 @@ export function PlayerComponent({
   voice,
   videoTrack,
   selectedSubtitle,
+  secondSubtitle,
+  dualCues,
   qualityOverlayRef,
   subtitleOverlayRef,
   subtitlesStyleOverlayRef,
@@ -176,7 +180,29 @@ export function PlayerComponent({
   handleBackButtonPress,
 }: PlayerComponentProps) {
   const { playerLongPressSpeed } = useConfigContext();
-  const { width: screenWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [cutouts, setCutouts] = useState<{ x: number; top: number; bottom: number }[]>([]);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let active = true;
+    reactNativeAfr.getCutouts().then(rects => {
+      if (active) setCutouts(rects);
+    }).catch(() => { if (active) setCutouts([]); });
+    return () => { active = false; };
+  }, [screenWidth, screenHeight, insets.left, insets.right]);
+
+  const barInsets = (top: boolean) => {
+    const side = (left: boolean, inset: number) => {
+      const cameras = cutouts.filter(rect => (rect.x < screenWidth / 2) === left);
+      const overlaps = cameras.some(rect => top ? rect.top < 130 : rect.bottom > screenHeight - 130);
+      return cameras.length && !overlaps ? 0 : inset;
+    };
+    return {
+      left: side(true, insets.left), right: side(false, insets.right), width: 'auto' as const,
+      ...(top ? { top: insets.top } : { bottom: insets.bottom }),
+    };
+  };
   const { scale, theme } = useAppTheme();
   const styles = useThemedStyles(componentStyles);
   const {
@@ -186,7 +212,9 @@ export function PlayerComponent({
     playerShowEpisodeDate,
     playerStoryboard,
     playerSubtitlesCustomStyle,
+    playerDualSubtitles,
   } = useConfigContext();
+  const dualEnabled = playerDualSubtitles && ((video.subtitles?.length ?? 0) > 1 || !!secondSubtitle);
   const [showControls, setShowControls] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
   const [doubleTapAction, setDoubleTapAction] = useState<DoubleTapAction | null>(null);
@@ -461,7 +489,7 @@ export function PlayerComponent({
 
     return (
       <PlayerAction
-        IconComponent={ !selectedSubtitle?.languageCode
+        IconComponent={ !selectedSubtitle?.languageCode && !secondSubtitle
           ? ClosedCaption
           : ClosedCaptionFilled({ color: theme.colors.iconOnContrast }) }
         action={ openSubtitleSelector }
@@ -480,7 +508,7 @@ export function PlayerComponent({
   const renderSubtitlesStyleAction = () => {
     const { subtitles = [] } = video;
 
-    if (!subtitles.length || !playerSubtitlesCustomStyle) {
+    if (!subtitles.length || (!playerSubtitlesCustomStyle && !dualEnabled)) {
       return null;
     }
 
@@ -494,7 +522,7 @@ export function PlayerComponent({
   };
 
   const renderTopActions = () => (
-    <View style={ styles.topActions }>
+    <View style={ [styles.topActions, barInsets(true)] }>
       { renderTopInfo() }
       <View style={ styles.actionsRow }>
         <View
@@ -630,7 +658,7 @@ export function PlayerComponent({
     const isPlaylistSelector = hasSeasons || hasVoices;
 
     return (
-      <View style={ styles.bottomActions }>
+      <View style={ [styles.bottomActions, barInsets(false)] }>
         <View style={ styles.durationRow }>
           { renderTopActionLine() }
         </View>
@@ -888,34 +916,23 @@ export function PlayerComponent({
     );
   };
 
-  const renderSubtitlesSelector = () => {
-    const { subtitles = [] } = video;
-
-    return (
-      <ThemedDropdown
-        asOverlay
-        overlayRef={ subtitleOverlayRef }
-        header={ t('Subtitles') }
-        value={ selectedSubtitle?.languageCode ?? SUBTITLES_OFF.value }
-        data={ [
-          SUBTITLES_OFF,
-          ...subtitles.map((subtitle) => ({
-            label: subtitle.name,
-            value: subtitle.languageCode,
-          })),
-        ] }
-        onChange={ handleSubtitleChange }
-        onClose={ closeOverlay }
-      />
-    );
-  };
+  const renderSubtitlesSelector = () => (
+    <SubtitleSelector
+      video={ video }
+      selectedSubtitle={ selectedSubtitle }
+      secondSubtitle={ secondSubtitle }
+      subtitleOverlayRef={ subtitleOverlayRef }
+      handleSubtitleChange={ handleSubtitleChange }
+      closeOverlay={ closeOverlay }
+    />
+  );
 
   // gated on the same two things the action that opens it is, so an overlay that
   // cannot be reached is not mounted either
   const renderSubtitlesStyleSelector = () => {
     const { subtitles = [] } = video;
 
-    if (!subtitles.length || !playerSubtitlesCustomStyle) {
+    if (!subtitles.length || (!playerSubtitlesCustomStyle && !dualEnabled)) {
       return null;
     }
 
@@ -1018,6 +1035,7 @@ export function PlayerComponent({
           next: () => handleNewEpisode(RewindDirection.FORWARD),
         } } : {} }
       />
+      { dualCues && <DualSubtitles player={ player } cues={ dualCues } /> }
       { renderError() }
       { renderControls() }
       { renderLoader() }

@@ -26,7 +26,7 @@ export const vttLoader = async (url: string, isOffline?: boolean) => {
     return await response.text();
   }
 
-  return await services[DEFAULT_SERVICE].getRequest(url);
+  return await services[DEFAULT_SERVICE].getRequest(url, {}, { video: true });
 };
 
 export const storyboardParser = async (storyboardUrl: string): Promise<VTTItem[]> => {

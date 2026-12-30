@@ -96,6 +96,17 @@ export type DeviceConfigType = {
   playerSaveQuality: boolean;
   playerAskQuality: boolean;
   playerCompactSelector: boolean;
+  imagesFromMirror: boolean;
+  guestVideos: boolean;
+  playerDualSubtitles: boolean;
+  playerSubtitlesLanguage: string;
+  playerSecondSubtitlesLanguage: string;
+  playerSecondSubtitlesArrangement: string;
+  playerSecondSubtitlesOffset: number;
+  playerSecondSubtitlesSizeScale: number;
+  playerSecondSubtitlesColor: string;
+  playerSecondSubtitlesBackgroundColor: string;
+  playerSecondSubtitlesEdgeType: string;
   hidePremiumVoices: boolean;
   newHomeInterface: boolean;
   recentTabsInterface: boolean;
@@ -191,6 +202,17 @@ export const defaultConfig: DeviceConfigType = {
   playerSaveQuality: true,
   playerAskQuality: false,
   playerCompactSelector: false,
+  imagesFromMirror: false,
+  guestVideos: false,
+  playerDualSubtitles: false,
+  playerSubtitlesLanguage: '',
+  playerSecondSubtitlesLanguage: '',
+  playerSecondSubtitlesArrangement: 'above',
+  playerSecondSubtitlesOffset: 0.02,
+  playerSecondSubtitlesSizeScale: 0.85,
+  playerSecondSubtitlesColor: '#FFFF00',
+  playerSecondSubtitlesBackgroundColor: '#00000000',
+  playerSecondSubtitlesEdgeType: 'outline',
   hidePremiumVoices: false,
   newHomeInterface: false,
   recentTabsInterface: false,
@@ -294,6 +316,17 @@ export const CONFIG_KEY_SECTIONS = {
   playerSaveQuality: BACKUP_SECTION.SETTINGS_PLAYER,
   playerAskQuality: BACKUP_SECTION.SETTINGS_PLAYER,
   playerCompactSelector: BACKUP_SECTION.SETTINGS_PLAYER,
+  imagesFromMirror: BACKUP_SECTION.SETTINGS_NETWORK,
+  guestVideos: BACKUP_SECTION.SETTINGS_NETWORK,
+  playerDualSubtitles: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSubtitlesLanguage: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesLanguage: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesArrangement: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesOffset: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesSizeScale: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesColor: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesBackgroundColor: BACKUP_SECTION.SETTINGS_PLAYER,
+  playerSecondSubtitlesEdgeType: BACKUP_SECTION.SETTINGS_PLAYER,
   hidePremiumVoices: BACKUP_SECTION.SETTINGS_PLAYER,
   newHomeInterface: BACKUP_SECTION.SETTINGS_APPEARANCE,
   recentTabsInterface: BACKUP_SECTION.SETTINGS_APPEARANCE,

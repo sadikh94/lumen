@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { componentStyles } from './ThemedImage.style';
 import { ThemedImageProps } from './ThemedImage.type';
+import { useSiteImage } from './useSiteImage';
 
 export const ThemedImageComponent = ({
   src,
@@ -18,12 +19,15 @@ export const ThemedImageComponent = ({
   onLoadEnd,
 }: ThemedImageProps) => {
   const styles = useThemedStyles(componentStyles);
+  const image = useSiteImage(src, onLoad);
 
   return (
     <View style={ [styles.container, style] }>
       <Image
         style={ styles.image }
-        source={ typeof src === 'string' && src.startsWith('file:') ? 'lumen-file://app/?path=' + encodeURIComponent(src) : src }
+        key={ typeof image.source === 'string' ? image.source : image.source.uri }
+        source={ image.source }
+        onError={ image.onError }
         transition={ transition }
         recyclingKey={ src }
         blurRadius={ blurRadius }
@@ -31,7 +35,7 @@ export const ThemedImageComponent = ({
         contentFit={ resizeMode }
         onLoadStart={ onLoadStart }
         onProgress={ onProgress }
-        onLoad={ onLoad }
+        onLoad={ image.onLoad }
         onLoadEnd={ onLoadEnd }
       />
     </View>

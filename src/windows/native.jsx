@@ -10,10 +10,10 @@ export const AndroidSoftInputModes = {};
 export const VolumeManager = { getVolume: async () => ({ volume: 1 }), setVolume: async value => { document.querySelectorAll('video').forEach(video => video.volume = Math.max(0,Math.min(1,value))); }, addVolumeListener: () => ({ remove() {} }), showNativeVolumeUI() {} };
 export const exitApp = () => window.lumen.action('close');
 const listeners = new Map();
-const codes = { ArrowLeft: 21, ArrowRight: 22, ArrowUp: 19, ArrowDown: 20, Enter: 23, Escape: 4, Backspace: 4, ' ': 62 };
+const codes = { ArrowLeft: 21, ArrowRight: 22, ArrowUp: 19, ArrowDown: 20, Enter: 23, Escape: 4, Backspace: 67, MediaTrackNext: 87, MediaTrackPrevious: 88, MediaRewind: 89, MediaFastForward: 90, ' ': 62 };
 const KeyEvent = {
   onKeyDownListener: fn => { document.removeEventListener('keydown', listeners.get('down')); const listener = e => { if (e.target?.matches('input,textarea,[contenteditable=true]')) return; if (e.key === ' ' && document.querySelector('video')) e.preventDefault(); fn({ keyCode: codes[e.key], pressedKey: e.key }); }; document.addEventListener('keydown', listener); listeners.set('down', listener); },
-  onKeyUpListener: fn => { document.removeEventListener('keyup', listeners.get('up')); const listener = e => fn({ keyCode: codes[e.key], pressedKey: e.key }); document.addEventListener('keyup', listener); listeners.set('up', listener); },
+  onKeyUpListener: fn => { document.removeEventListener('keyup', listeners.get('up')); const listener = e => { if (!e.target?.matches('input,textarea,[contenteditable=true]')) fn({ keyCode: codes[e.key], pressedKey: e.key }); }; document.addEventListener('keyup', listener); listeners.set('up', listener); },
   removeKeyDownListener: () => document.removeEventListener('keydown', listeners.get('down')),
   removeKeyUpListener: () => document.removeEventListener('keyup', listeners.get('up')),
   restart: () => location.reload(), Restart: () => location.reload()

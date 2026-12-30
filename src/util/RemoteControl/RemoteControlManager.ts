@@ -1,3 +1,4 @@
+import { TextInput } from 'react-native';
 import KeyEvent from 'react-native-keyevent';
 import { setTimeoutSafe } from 'Util/Misc';
 
@@ -28,6 +29,7 @@ class RemoteControlManager implements RemoteControlManagerInterface {
   };
 
   private handleKeyDown = (keyEvent: { keyCode: number }) => {
+    if (keyEvent.keyCode === 67 && TextInput.State.currentlyFocusedInput()) return;
     if (keyEvent.keyCode === 62) {
       if (!this.isSpaceKeyDownPressed) this.eventEmitter.emit('keyDown', SupportedKeys.SPACE);
       this.isSpaceKeyDownPressed = true;
@@ -46,8 +48,10 @@ class RemoteControlManager implements RemoteControlManagerInterface {
       4: SupportedKeys.BACK, // KEYCODE_BACK
 
       // 85: SupportedKeys.ENTER, // KEYCODE_MEDIA_PLAY_PAUSE - already implemented in the built-in player
-      88: SupportedKeys.LEFT, // KEYCODE_MEDIA_PREVIOUS
-      87: SupportedKeys.RIGHT, // KEYCODE_MEDIA_NEXT
+      88: SupportedKeys.MEDIA_REWIND,
+      89: SupportedKeys.MEDIA_REWIND,
+      87: SupportedKeys.MEDIA_FORWARD,
+      90: SupportedKeys.MEDIA_FORWARD,
     }[keyEvent.keyCode];
 
     if (!mappedKey) {
@@ -67,6 +71,7 @@ class RemoteControlManager implements RemoteControlManagerInterface {
   };
 
   private handleKeyUp = (keyEvent: { keyCode: number }) => {
+    if (keyEvent.keyCode === 67 && TextInput.State.currentlyFocusedInput()) return;
     if (keyEvent.keyCode === 62) {
       this.isSpaceKeyDownPressed = false;
       this.eventEmitter.emit('keyUp', SupportedKeys.SPACE);
@@ -81,8 +86,10 @@ class RemoteControlManager implements RemoteControlManagerInterface {
       23: SupportedKeys.ENTER,
       67: SupportedKeys.BACKWARD,
       // 85: SupportedKeys.ENTER,
-      88: SupportedKeys.LEFT,
-      87: SupportedKeys.RIGHT,
+      88: SupportedKeys.MEDIA_REWIND,
+      89: SupportedKeys.MEDIA_REWIND,
+      87: SupportedKeys.MEDIA_FORWARD,
+      90: SupportedKeys.MEDIA_FORWARD,
     }[keyEvent.keyCode];
 
     if (!mappedKey) {

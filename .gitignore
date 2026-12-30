@@ -125,6 +125,8 @@ windows/smoke-data-*/
 windows/xml.cjs
 dist/windows/
 dist/windows-portable/
+/dist/verify-*/
+/dist/releases/
 dist/windows-stage-*/
 windows/portable-smoke/
 windows/portable-*-result.json

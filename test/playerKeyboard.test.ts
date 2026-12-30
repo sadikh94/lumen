@@ -11,7 +11,9 @@ test('space toggles once per physical press, ignoring key-repeat until release',
     onKeyDownListener: (listener: typeof keyDown) => { keyDown = listener; },
     onKeyUpListener: (listener: typeof keyUp) => { keyUp = listener; },
   };
+  let editing = false;
   native._load = function(request, ...args) {
+    if (request === 'react-native') return { TextInput: { State: { currentlyFocusedInput: () => editing } } };
     if (request === 'react-native-keyevent') return keyEvent;
     if (request === 'Util/Misc' || String(request).replace(/\\/g, '/').includes('/util/Misc')) {
       return { setTimeoutSafe: setTimeout };
@@ -35,6 +37,13 @@ test('space toggles once per physical press, ignoring key-repeat until release',
     keyUp({ keyCode: 62 });
     assert.equal(toggles, 2);
     manager.removeKeydownListener(listener);
+    const keys: string[] = [];
+    const capture = manager.addKeydownListener(key => { keys.push(key); return true; });
+    for (const keyCode of [87, 88, 89, 90, 67]) keyDown({ keyCode });
+    editing = true;
+    keyDown({ keyCode: 67 });
+    assert.deepEqual(keys, ['MediaForward', 'MediaRewind', 'MediaRewind', 'MediaForward', 'Backward']);
+    manager.removeKeydownListener(capture);
     keyDown({ keyCode: 62 });
     keyUp({ keyCode: 62 });
     assert.equal(toggles, 2);

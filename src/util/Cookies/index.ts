@@ -1,4 +1,5 @@
 import { parse, splitCookiesString, type Cookie } from 'set-cookie-parser';
+import { isChallengeCookie } from 'Util/NetworkRecovery';
 import { storage } from 'Util/Storage';
 import { isCookieExpired } from './lifecycle';
 export { isCookieExpired } from './lifecycle';
@@ -32,13 +33,11 @@ export function buildCookieString(cookies: Record<string, Cookie>): string {
 export class CookiesManager {
   private cookieMap = new Map<string, Record<string, Cookie>>();
 
-  constructor() {
-    this.cookieMap = new Map();
-  }
+  constructor(private readonly persistent = true) {}
 
   public get(hostname: string) {
     if (!this.cookieMap.has(hostname)) {
-      const dbCookies = (storage.getCookiesStorage().load(hostname) || {}) as Record<string, Cookie>;
+      const dbCookies = (this.persistent && storage.getCookiesStorage().load(hostname) || {}) as Record<string, Cookie>;
       this.cookieMap.set(hostname, dbCookies);
     }
 
@@ -50,23 +49,25 @@ export class CookiesManager {
 
   public set(hostname: string, cookies: Record<string, Cookie>) {
     this.cookieMap.set(hostname, cookies);
-    storage.getCookiesStorage().save(hostname, cookies);
+    if (this.persistent) storage.getCookiesStorage().save(hostname, cookies);
   }
 
   public getHosts(): string[] {
-    return Array.from(new Set([...storage.getCookiesStorage().getKeys(), ...this.cookieMap.keys()]));
+    return Array.from(new Set([...(this.persistent ? storage.getCookiesStorage().getKeys() : []), ...this.cookieMap.keys()]));
   }
 
   public reset() {
-    storage.getCookiesStorage().clear();
+    if (this.persistent) storage.getCookiesStorage().clear();
     this.cookieMap.clear();
   }
 }
 
 export const cookiesManager = new CookiesManager();
 
-export const setCookies = (hostname: string, res: Response) => {
-  const existingCookies = cookiesManager.get(hostname) || {};
+export const guestCookies = new CookiesManager(false);
+
+export const setCookies = (hostname: string, res: Response, jar = cookiesManager) => {
+  const existingCookies = jar.get(hostname);
 
   const newCookies = parseCookies(res.headers.get('Set-Cookie') || '');
 
@@ -85,7 +86,7 @@ export const setCookies = (hostname: string, res: Response) => {
       {} as Record<string, Cookie>
     );
 
-  cookiesManager.set(hostname, validNewCookies);
+  jar.set(hostname, validNewCookies);
 };
 
 /**
@@ -106,6 +107,11 @@ export const setCookie = (hostname: string, name: string, value: string) => {
   });
 };
 
-export const buildCookies = (hostname: string) => {
-  return buildCookieString(cookiesManager.get(hostname) || {});
+export const buildCookies = (hostname: string, jar = cookiesManager) => {
+  if (jar === cookiesManager) return buildCookieString(jar.get(hostname));
+
+  // Only device clearances may cross the account boundary.
+  const clearance = Object.fromEntries(Object.entries(cookiesManager.get(hostname))
+    .filter(([name]) => isChallengeCookie(name)));
+  return buildCookieString({ ...clearance, ...jar.get(hostname) });
 };

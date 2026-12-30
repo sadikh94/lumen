@@ -13,6 +13,7 @@ export const componentStyles = ({ scale, text }: Theme) => ({
     flexDirection: 'column',
     gap: scale(12),
   },
+  settings: { gap: scale(12) },
   title: {
     fontSize: scale(text.lg.fontSize),
     fontWeight: '700',

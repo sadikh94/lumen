@@ -3,7 +3,7 @@ import { useConfigContext, useIsTV } from 'Context/ConfigContext';
 
 import PlayerSubtitlesStyleSelectorComponent from './PlayerSubtitlesStyleSelector.component';
 import PlayerSubtitlesStyleSelectorComponentTV from './PlayerSubtitlesStyleSelector.component.atv';
-import { PLAYER_SUBTITLES_STYLE_SETTINGS } from './PlayerSubtitlesStyleSelector.config';
+import { PLAYER_SUBTITLES_STYLE_SETTINGS, secondSubtitleSettings } from './PlayerSubtitlesStyleSelector.config';
 import {
   PlayerSubtitlesStyleSelectorProps,
   PlayerSubtitlesStyleSettingValue,
@@ -31,7 +31,10 @@ export function PlayerSubtitlesStyleSelectorContainer({
 
   // The labels are getters, so spreading them here is what translates them - during a
   // render, i.e. after i18n has been initialised and again after a language change.
-  const settings: PlayerSubtitlesStyleSettingValue[] = PLAYER_SUBTITLES_STYLE_SETTINGS.map(
+  const settings: PlayerSubtitlesStyleSettingValue[] = [
+    ...(config.playerSubtitlesCustomStyle ? PLAYER_SUBTITLES_STYLE_SETTINGS : []),
+    ...(config.playerDualSubtitles ? secondSubtitleSettings() : []),
+  ].map(
     (setting) => ({
       ...setting,
       value: String(config[setting.key]),

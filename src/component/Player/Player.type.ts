@@ -1,6 +1,7 @@
 import { PlayerVideoSelectorRef } from 'Component/PlayerVideoSelector/PlayerVideoSelector.container';
 import { DropdownItem } from 'Component/ThemedDropdown/ThemedDropdown.type';
 import { ThemedOverlayRef } from 'Component/ThemedOverlay/ThemedOverlay.type';
+import type { DualCues } from 'Hooks/useDualSubtitles';
 import { RefObject } from 'react';
 import { SharedValue } from 'react-native-reanimated';
 import { ResizeMode, VideoPlayer, VideoPlayerStatus } from 'react-native-video';
@@ -37,6 +38,8 @@ export interface PlayerComponentProps {
   videoTrack: PlayerVideoTrack | null;
   selectedQuality: string;
   selectedSubtitle?: SubtitleInterface;
+  secondSubtitle?: SubtitleInterface;
+  dualCues?: DualCues;
   qualityOverlayRef: RefObject<ThemedOverlayRef | null>;
   subtitleOverlayRef: RefObject<ThemedOverlayRef | null>;
   subtitlesStyleOverlayRef: RefObject<ThemedOverlayRef | null>;
@@ -78,7 +81,7 @@ export interface PlayerComponentProps {
   setPlayerRate: (rate: number) => void;
   openSubtitleSelector: () => void;
   openSubtitlesStyleSelector: () => void;
-  handleSubtitleChange: (item: DropdownItem) => void;
+  handleSubtitleChange: (item: DropdownItem, second?: boolean) => void;
   handleSpeedChange: (item: DropdownItem) => void;
   openSpeedSelector: () => void;
   openCDNSelector: () => void;

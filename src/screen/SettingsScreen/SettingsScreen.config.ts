@@ -16,8 +16,7 @@ import {
   SEARCH_SCREEN,
 } from 'Navigation/navigationRoutes';
 
-export const GITHUB_LINK = 'https://github.com/falcofemoralis/lumen';
-export const TELEGRAM_LINK = 'https://t.me/lumen_app';
+export const GITHUB_LINK = 'https://github.com/sadikh94/lumen';
 
 /**
  * Every label in this file is read through a getter rather than being translated where

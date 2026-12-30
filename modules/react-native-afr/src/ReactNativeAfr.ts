@@ -66,6 +66,8 @@ export interface AfrDisplayMode {
  *   the status comes back as {@link AfrOutcome.NO_MATCH} and nothing else happens.
  */
 class ReactNativeAfr {
+  getCutouts = () => ReactNativeAfrModule.getCutouts();
+
   /**
    * Whether matching can be attempted, i.e. an Android 6+ TV. True says nothing about
    * whether the display will honour it - only {@link getStatus} can, and only after

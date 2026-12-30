@@ -1,3 +1,5 @@
+import { useConfigContext } from 'Context/ConfigContext';
+import { secondSubtitleSettings } from 'Component/PlayerSubtitlesStyleSelector/PlayerSubtitlesStyleSelector.config';
 import { Page } from 'Component/Page';
 import { ThemedOverlay } from 'Component/ThemedOverlay';
 import { ThemedOverlayRef } from 'Component/ThemedOverlay/ThemedOverlay.type';
@@ -90,7 +92,7 @@ import Users from 'lucide-react-native/icons/users';
 import { reactNativeDownloads } from 'Modules/react-native-downloads';
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { GithubIcon, TelegramIcon } from 'Theme/icons';
+import { GithubIcon } from 'Theme/icons';
 import { openLinkInBrowser } from 'Util/Link';
 
 import {
@@ -111,7 +113,6 @@ import {
   PLAYER_SUBTITLES_EDGE_OPTIONS,
   PLAYER_SUBTITLES_SIZE_OPTIONS,
   PLAYER_VOLUME_NORMALIZATION_OPTIONS,
-  TELEGRAM_LINK,
   MOBILE_NAVIGATION_OPTIONS,
   TV_NAVIGATION_OPTIONS,
   SCROLL_TOP_BUTTON_CORNER_TV_OPTIONS,
@@ -175,6 +176,9 @@ export function SettingsScreenComponent({
   playerSaveQuality,
   playerAskQuality,
   playerCompactSelector,
+  imagesFromMirror,
+  guestVideos,
+  playerDualSubtitles,
   hidePremiumVoices,
   strictConnectionCheck,
   playerDefaultAspectRatio,
@@ -195,7 +199,6 @@ export function SettingsScreenComponent({
   playerVolumeNormalizationEnabled,
   playerVolumeNormalizationStrength,
   isVolumeNormalizationSupported,
-  theme,
   themeScheme,
   isTV,
   accentColor,
@@ -234,6 +237,7 @@ export function SettingsScreenComponent({
   onPlayerQualityChange,
   onTvChannelsAddToHome,
 }: SettingsScreenComponentProps) {
+  const subtitleConfig = useConfigContext();
   const styles = useThemedStyles(componentStyles);
   const {
     connected: cloudSyncConnected,
@@ -710,6 +714,21 @@ export function SettingsScreenComponent({
         withLoader
         onChange={ onCDNChange }
       />
+      <SettingSwitch
+        title={ t('Images from the provider') }
+        subtitle={ t('Try the HDRezka mirror first when loading images.') }
+        IconComponent={ Images }
+        value={ imagesFromMirror }
+        onChange={ (value) => onConfigUpdate('imagesFromMirror', value) }
+      />
+      <SettingSwitch
+        title={ t('Videos without an account') }
+        subtitle={ t('Request HDRezka videos as a guest. Keep the account for bookmarks and history.') }
+        IconComponent={ UserRound }
+        withLoader
+        value={ guestVideos }
+        onChange={ (value) => onConfigUpdate('guestVideos', value) }
+      />
       <SettingLink
         title={ t('Reset challenge cookies') }
         subtitle={ t('Renew site checks without signing out. Checks normally renew automatically.') }
@@ -832,6 +851,16 @@ export function SettingsScreenComponent({
         isEnabled={ playerSubtitlesCustomStyle }
         onChange={ (value) => onConfigUpdate('playerSubtitlesBottomOffset', Number(value)) }
       />
+      { playerDualSubtitles && secondSubtitleSettings().map(({ key, label, options, isNumeric }) => (
+        <SettingSelect
+          key={ key }
+          title={ label }
+          IconComponent={ Subtitles }
+          value={ String(subtitleConfig[key]) }
+          options={ options }
+          onChange={ (value) => onConfigUpdate(key, isNumeric ? Number(value) : value) }
+        />
+      )) }
     </>
   );
 
@@ -857,6 +886,13 @@ export function SettingsScreenComponent({
         IconComponent={ CircleQuestionMark }
         value={ playerAskQuality }
         onChange={ (value) => onConfigUpdate('playerAskQuality', value) }
+      />
+      <SettingSwitch
+        title={ t('Two subtitles at once') }
+        subtitle={ t('The list of subtitles in the player gets a second one. The languages picked are remembered.') }
+        IconComponent={ Subtitles }
+        value={ playerDualSubtitles }
+        onChange={ (value) => onConfigUpdate('playerDualSubtitles', value) }
       />
       <SettingSwitch
         title={ t('Hide paid voices') }
@@ -1031,21 +1067,7 @@ export function SettingsScreenComponent({
   const renderAbout = () => (
     <ThemedScrollView>
       <SettingLink
-        title='Telegram'
-        subtitle={ t('Go to Telegram') }
-        IconComponent={ TelegramIcon }
-        iconProps={ {
-          color: undefined,
-          strokeWidth: 1,
-          fill: theme.colors.icon,
-          absoluteStrokeWidth: true,
-        } }
-        iconPropsFocused={ { fill: theme.colors.iconFocused } }
-        imageLink={ require('../../../assets/images/telegram-qr.png') }
-        onPress={ () => openLinkInBrowser(TELEGRAM_LINK) }
-      />
-      <SettingLink
-        title='Github'
+        title='GitHub'
         subtitle={ t('Go to GitHub') }
         IconComponent={ GithubIcon }
         imageLink={ require('../../../assets/images/github-qr.png') }

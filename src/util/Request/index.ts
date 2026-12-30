@@ -1,5 +1,6 @@
 import { t } from 'i18n/translate';
 import { SourceBlockedError } from './sourceFailure';
+import type { CookiesManager } from 'Util/Cookies';
 import { customFetch } from 'Util/Fetch';
 
 export type Variables = Record<string, string>;
@@ -43,24 +44,26 @@ export const formatURI = (query: string, variables: Variables, url: string): str
 export const getFetch = (
   uri: string,
   headers: HeadersInit,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  jar?: CookiesManager
 ): Promise<Response> => customFetch(uri, {
   method: 'GET',
   signal,
   headers,
-});
+}, false, jar);
 
 export const postFetch = (
   uri: string,
   headers: HeadersInit,
   body: BodyInit,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  jar?: CookiesManager
 ): Promise<Response> => customFetch(uri, {
   method: 'POST',
   body,
   signal,
   headers,
-});
+}, false, jar);
 
 export const parseResponse = async (response: Response): Promise<string> => {
   const promiseResponse = await response;
@@ -88,7 +91,8 @@ export const executeGet = async (
   endpoint: string,
   headers: HeadersInit,
   params: Variables,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  jar?: CookiesManager
 ): Promise<string> => {
   const uri = formatURI(query, params, endpoint);
 
@@ -97,7 +101,7 @@ export const executeGet = async (
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       ...headers,
-    }, signal);
+    }, signal, jar);
 
     handleRequestError(response);
 
@@ -120,7 +124,8 @@ export const executePostFormData = async (
   endpoint: string,
   headers: HeadersInit,
   formData: Variables,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  jar?: CookiesManager
 ): Promise<string> => {
   const uri = formatURI(query, {}, endpoint);
 
@@ -138,7 +143,7 @@ export const executePostFormData = async (
     const response = await postFetch(uri, {
         'Content-Type': 'multipart/form-data',
         ...headers,
-      }, formDataObject, signal);
+      }, formDataObject, signal, jar);
 
     handleRequestError(response);
 

@@ -40,6 +40,7 @@ const IsTVContext = createContext<boolean>(defaultConfig.isTV);
  */
 const HiddenCountriesContext = createContext<Set<string>>(new Set<string>());
 
+const ImagesFromMirrorContext = createContext(defaultConfig.imagesFromMirror);
 const PendingReleaseBadgeContext = createContext<boolean>(defaultConfig.showPendingReleaseBadge);
 
 // External access to global config. Avoid using it!
@@ -157,7 +158,9 @@ export const ConfigProvider = ({ children }: { children: ReactNode }) => {
       <IsTVContext.Provider value={ config.isTV }>
         <PendingReleaseBadgeContext.Provider value={ config.showPendingReleaseBadge }>
           <HiddenCountriesContext.Provider value={ hiddenCountries }>
-            { children }
+            <ImagesFromMirrorContext.Provider value={ config.imagesFromMirror }>
+              { children }
+            </ImagesFromMirrorContext.Provider>
           </HiddenCountriesContext.Provider>
         </PendingReleaseBadgeContext.Provider>
       </IsTVContext.Provider>
@@ -184,4 +187,5 @@ export const useIsTV = () => useContext(IsTVContext);
  */
 export const useHiddenCountries = () => useContext(HiddenCountriesContext);
 
+export const useImagesFromMirror = () => useContext(ImagesFromMirrorContext);
 export const useShowPendingReleaseBadge = () => useContext(PendingReleaseBadgeContext);

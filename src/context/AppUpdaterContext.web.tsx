@@ -49,11 +49,11 @@ export const AppUpdaterProvider = ({ children }: { children: ReactNode }) => {
       }
     }
 
-    const response = await fetch('https://api.github.com/repos/sadikh94/lumen/releases/latest');
+    const response = await fetch(UPDATE_LINK);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Windows update check failed');
     const release = await response.json() as { tag_name: string; body?: string; assets: { name: string; browser_download_url: string }[] };
-    const asset = release.assets.find(item => /windows/i.test(item.name) && /\.exe$/i.test(item.name));
+    const asset = release.assets.find(item => /windows/i.test(item.name) && /\.zip$/i.test(item.name));
     if (!asset) return null;
     const data: UpdateInterface = { versionName: release.tag_name.replace(/^v/, ''), description: release.body ?? '', downloadAndroidUrl: asset.browser_download_url };
 

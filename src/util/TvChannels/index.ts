@@ -1,5 +1,7 @@
 import { APP_HOME_DEEP_LINK, buildFilmDeepLink } from 'Api/linking';
 import { ApiInterface } from 'Api/type';
+import { getGlobalConfig } from 'Context/ConfigContext';
+import { resolveSiteImage } from 'Util/Film/siteImages';
 import {
   reactNativeTvChannels,
   TvChannelSpec,
@@ -42,14 +44,14 @@ const getProgramType = (type: FilmType): TvProgramType => (
   type === FilmType.SERIES || type === FilmType.TV_SHOW ? 'tv_series' : 'movie'
 );
 
-const toProgramSpec = (film: FilmCardInterface): TvProgramSpec => ({
+const toProgramSpec = (film: FilmCardInterface, service: ApiInterface): TvProgramSpec => ({
   // the film id is what the site keys on; the link is a fallback for the rare card
   // that comes without one, and it is unique for the same reason
   providerId: film.id || film.link,
   title: film.title,
   intentUri: buildFilmDeepLink(film.link),
   description: film.subtitle || undefined,
-  posterArtUri: film.poster || undefined,
+  posterArtUri: film.poster ? resolveSiteImage(film.poster, service, getGlobalConfig().imagesFromMirror) : undefined,
   type: getProgramType(film.type),
   posterArtAspectRatio: 'movie_poster',
 });
@@ -70,7 +72,7 @@ const buildChannelSpec = async (
       // a card with no link has nothing to open, and the launcher would still show it
       .filter(({ link }) => !!link)
       .slice(0, TV_CHANNEL_PROGRAMS_LIMIT)
-      .map(toProgramSpec),
+      .map(film => toProgramSpec(film, service)),
   };
 };
 

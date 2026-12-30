@@ -15,7 +15,7 @@ import { storage } from 'Util/Storage';
 
 import { useConfigContext } from './ConfigContext';
 
-const UPDATE_STORAGE_KEY = 'app_update';
+const UPDATE_STORAGE_KEY = 'fork_android_update';
 
 interface AppUpdaterContextInterface {
   update: UpdateInterface | null;
@@ -50,7 +50,23 @@ export const AppUpdaterProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const response = await fetch(UPDATE_LINK);
-    const data = await response.json() as UpdateInterface;
+    if (!response.ok) return null;
+    const release = await response.json() as {
+      tag_name: string; body?: string; assets: { name: string; browser_download_url: string }[];
+    };
+    const apk = release.assets.find(asset => /-universal\.apk$/i.test(asset.name));
+    if (!apk) return null;
+    const downloadAndroidUrls: Record<string, string> = {};
+    for (const asset of release.assets) {
+      const abi = /-(armeabi-v7a|arm64-v8a|x86_64|x86)\.apk$/i.exec(asset.name)?.[1];
+      if (abi) downloadAndroidUrls[abi] = asset.browser_download_url;
+    }
+    const data: UpdateInterface = {
+      versionName: release.tag_name.replace(/^v/, ''),
+      description: release.body ?? '',
+      downloadAndroidUrl: apk.browser_download_url,
+      downloadAndroidUrls,
+    };
 
     storage.getMiscStorage().saveString(UPDATE_STORAGE_KEY, JSON.stringify({
       data,

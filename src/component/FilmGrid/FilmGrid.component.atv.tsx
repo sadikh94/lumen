@@ -1,3 +1,5 @@
+import RemoteControlManager from 'Util/RemoteControl/RemoteControlManager';
+import { SupportedKeys } from 'Util/RemoteControl/SupportedKeys';
 import { useRetainedScroll } from 'Hooks/useRetainedScroll';
 import { sameGridCardProps } from './FilmGrid.memo';
 import { getCurrentFocusKey, NextFocusResolver, setFocus } from '@noriginmedia/norigin-spatial-navigation-core';
@@ -275,6 +277,30 @@ function FilmGridList({
   // handed a focus key and has to answer with one.
   const cardByFocusKeyRef = useRef(new Map<string, FilmGridCardHandle>());
   const focusKeyByItemKeyRef = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    let frame = 0;
+    const listener = RemoteControlManager.addKeydownListener(key => {
+      const origin = getCurrentFocusKey();
+      if (key !== SupportedKeys.BACKWARD || !cardByFocusKeyRef.current.has(origin)) return false;
+      cancelAnimationFrame(frame);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      const focusFirst = (attempt: number) => {
+        const current = getCurrentFocusKey();
+        if (current && current !== origin && current !== cardsFocusKey && !cardByFocusKeyRef.current.has(current)) return;
+        const first = getRows().find(row => row?.length)?.[0];
+        const target = first && focusKeyByItemKeyRef.current.get(first);
+        if (target) setFocus(target);
+        else if (attempt < 20) frame = requestAnimationFrame(() => focusFirst(attempt + 1));
+      };
+      focusFirst(0);
+      return true;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      RemoteControlManager.removeKeydownListener(listener);
+    };
+  }, [cardsFocusKey, getRows]);
 
   const registerCard = useCallback<RegisterCard>((cardFocusKey, handle) => {
     cardByFocusKeyRef.current.set(cardFocusKey, handle);

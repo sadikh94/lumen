@@ -24,11 +24,13 @@ class DesktopVideoPlayer {
   pause() { this.element?.pause(); }
   seekTo(time) { this.currentTime = time; }
   seekBy(time) { this.currentTime = Math.max(0, this.currentTime + time); }
-  getAvailableTextTracks() { return Array.from(this.element?.textTracks || []).map((track, id) => ({ id, label: track.label })); }
-  selectTextTrack(track) { Array.from(this.element?.textTracks || []).forEach((item, id) => item.mode = track?.id === id ? 'showing' : 'disabled'); this.selectedTrack = track; }
+  getAvailableTextTracks() {
+    return (this.source.externalSubtitles || []).map(({ label }) => ({ id: label, label }));
+  }
+  selectTextTrack(track) { Array.from(this.element?.textTracks || []).forEach(item => item.mode = track?.label === item.label ? 'showing' : 'disabled'); this.selectedTrack = track; }
   async replaceSourceAsync(source) {
     const generation = this.generation = (this.generation || 0) + 1;
-    this.source = source; if (!this.element) return;
+    this.source = source; this.selectedTrack = null; if (!this.element) return;
     if (window.lumen.diagnostic) console.log('WINDOWS_VIDEO_SOURCE', JSON.stringify(source));
     this.hls?.destroy(); this.dash?.reset(); this.status = 'loading'; this.emit('onStatusChange', this.status);
     const input = /^file:/.test(source.uri) ? 'lumen-file://app/?path=' + encodeURIComponent(source.uri) : source.uri;
@@ -130,10 +132,16 @@ export const VideoView = forwardRef(({ player, style, resizeMode, controls, epis
   }, []);
   const [subtitles, setSubtitles] = React.useState([]);
   useEffect(() => {
+    player.selectTextTrack(player.selectedTrack);
+  }, [player, subtitles]);
+  useEffect(() => {
     let alive = true;
-    Promise.all((player.source.externalSubtitles || []).map(async track => ({ ...track,
+    setSubtitles([]);
+    Promise.allSettled((player.source.externalSubtitles || []).map(async track => ({ ...track,
       uri: /^https?:/.test(track.uri) ? await window.lumen.media(track.uri, player.source.headers) : /^file:/.test(track.uri) ? 'lumen-file://app/?path=' + encodeURIComponent(track.uri) : track.uri
-    }))).then(tracks => { if (alive) setSubtitles(tracks); });
+    }))).then(results => {
+      if (alive) setSubtitles(results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
+    });
     return () => { alive = false; };
   }, [player, player.source]);
   useImperativeHandle(ref, () => ({ canEnterPictureInPicture: () => true, enterPictureInPicture: enterMini, exitPictureInPicture: restore, setFullscreen: value => value ? element.current.requestFullscreen() : document.exitFullscreen() }));

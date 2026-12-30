@@ -77,10 +77,11 @@ export interface ApiInterface {
   setConfig: (key: keyof ApiInterfaceConfig, value: unknown) => void;
   getProvider: () => string;
   getCDN: () => string;
-  getHeaders: (includeHeaders?: boolean) => Record<string, string>;
+  getHeaders: (includeHeaders?: boolean, guest?: boolean) => Record<string, string>;
+  validateGuest: () => Promise<void>;
   validateUrl: (url: string) => Promise<void>;
   modifyCDN: (streams: FilmStreamInterface[]) => FilmStreamInterface[];
-  getRequest: (query: string, variables?: Variables) => Promise<string>;
+  getRequest: (query: string, variables?: Variables, options?: { background?: boolean; video?: boolean }) => Promise<string>;
 
   // account
   isSignedIn: () => boolean;

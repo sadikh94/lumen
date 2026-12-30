@@ -1,6 +1,6 @@
 import { isAnubisChallenge, solveAnubis } from 'Util/Anubis';
 import { isCloudflareChallenge, solveCloudflare, withClearanceUserAgent } from 'Util/Cloudflare';
-import { buildCookies, setCookies } from 'Util/Cookies';
+import { buildCookies, cookiesManager, setCookies } from 'Util/Cookies';
 import { SourceBlockedError } from 'Util/Request/sourceFailure';
 import { fetchTextResponse } from '../Request/textTransport';
 
@@ -20,12 +20,13 @@ function rebuildResponse(res: Response, bodyText: string): Response {
 export async function customFetch(
   input: RequestInfo | URL,
   init?: RequestInit | undefined,
-  retried = false
+  retried = false,
+  jar = cookiesManager
 ): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const { hostname } = new URL(url);
 
-  const sentCookies = buildCookies(hostname);
+  const sentCookies = buildCookies(hostname, jar);
   const { response: res, text: bodyText } = await fetchTextResponse(input, {
     ...init,
     headers: {
@@ -36,7 +37,7 @@ export async function customFetch(
     keepalive: true,
   });
 
-  setCookies(hostname, res);
+  setCookies(hostname, res, jar);
 
   // A bot check stands in for the content that was asked for -- Anubis serves its
   // proof-of-work interstitial as an HTTP 200, Cloudflare mostly a 403. Either way the
@@ -45,10 +46,10 @@ export async function customFetch(
   // is refused fails the request instead of looping.
   if (!retried) {
     if (isAnubisChallenge(bodyText)) {
-      const solved = await solveAnubis(url, bodyText, init?.headers, sentCookies);
+      const solved = await solveAnubis(url, bodyText, init?.headers, sentCookies, jar);
 
       if (solved) {
-        return customFetch(input, init, true);
+        return customFetch(input, init, true, jar);
       }
     }
 
@@ -63,7 +64,8 @@ export async function customFetch(
         return customFetch(
           input,
           { ...init, headers: withClearanceUserAgent(init?.headers, hostname) },
-          true
+          true,
+          jar
         );
       }
     }

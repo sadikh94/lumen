@@ -8,6 +8,11 @@ export interface DownloadDirectory {
 }
 
 class ReactNativeDownloads {
+  hasDocumentPicker = (write: boolean) => ReactNativeDownloadsModule.hasDocumentPicker(write);
+  saveBackup = (name: string, data: string) => ReactNativeDownloadsModule.saveBackup(name, data);
+  listBackups = () => ReactNativeDownloadsModule.listBackups();
+  readBackup = (name: string) => ReactNativeDownloadsModule.readBackup(name);
+
   getDownloadsDirectories(): DownloadDirectory[] {
     return ReactNativeDownloadsModule.getDownloadsDirectories();
   }

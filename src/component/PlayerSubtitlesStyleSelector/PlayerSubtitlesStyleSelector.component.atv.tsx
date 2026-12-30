@@ -1,3 +1,4 @@
+import { ThemedScrollView } from 'Component/ThemedScrollView';
 import { ThemedButton } from 'Component/ThemedButton';
 import { ThemedDropdown } from 'Component/ThemedDropdown';
 import { DropdownItem } from 'Component/ThemedDropdown/ThemedDropdown.type';
@@ -76,13 +77,15 @@ export const PlayerSubtitlesStyleSelectorComponent = ({
         <ThemedText style={ styles.title }>
           { t('Subtitles style') }
         </ThemedText>
-        { settings.map((setting) => (
+        <ThemedScrollView style={ { flexShrink: 1 } } containerStyle={ styles.settings }>
+          { settings.map((setting) => (
           <SubtitlesStyleRow
             key={ setting.key }
             setting={ setting }
             onChange={ onChange }
           />
-        )) }
+          )) }
+        </ThemedScrollView>
       </View>
     </ThemedOverlay>
   );

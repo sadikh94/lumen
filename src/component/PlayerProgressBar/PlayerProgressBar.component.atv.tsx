@@ -155,7 +155,7 @@ export const PlayerProgressBarComponent = ({
         const newTime = currentTime + seekTime;
 
         if (newTime <= 0 || newTime > duration) {
-          smartSeekingRef.current.percentage = 0;
+          smartSeekingRef.current.percentage = newTime <= 0 ? 0 : 100;
           // eslint-disable-next-line react-compiler/react-compiler
           progress.value = smartSeekingRef.current.percentage;
           updateProgressStatus(newTime <= 0 ? 0 : duration, 0, duration, player.rate);

@@ -1,3 +1,4 @@
+import { ThemedDropdown } from 'Component/ThemedDropdown';
 import { ConfirmOverlay } from 'Component/ConfirmOverlay';
 import { SettingBase } from 'Component/SettingBase';
 import { ThemedOverlayRef } from 'Component/ThemedOverlay/ThemedOverlay.type';
@@ -10,6 +11,7 @@ import { BACKUP_SECTION, BackupFileInterface } from 'Type/Backup.interface';
 import {
   applyBackup,
   formatBackupSections,
+  fallbackBackupNames,
   getBackupSections,
   isSettingsSection,
   readBackup,
@@ -31,9 +33,23 @@ export const SettingImportComponent = () => {
   const [backup, setBackup] = useState<BackupFileInterface | null>(null);
   const [sections, setSections] = useState<BACKUP_SECTION[]>([]);
 
-  const onPress = useCallback(async () => {
+  const pickerRef = useRef<ThemedOverlayRef>(null);
+  const [names, setNames] = useState<string[]>([]);
+  const onPress = useCallback(async (name?: string) => {
     try {
-      const result = await readBackup();
+      if (!name) {
+        const files = await fallbackBackupNames();
+        if (files) {
+          if (!files.length) {
+            NotificationStore.displayMessage(t('No backups found on this device.'));
+            return;
+          }
+          setNames(files);
+          pickerRef.current?.open();
+          return;
+        }
+      }
+      const result = await readBackup(name);
 
       if (result.status === 'cancelled') {
         return;
@@ -118,7 +134,15 @@ export const SettingImportComponent = () => {
         title={ t('Import') }
         subtitle={ t('Restore settings and data from a file.') }
         IconComponent={ HardDriveDownload }
-        onPress={ onPress }
+        onPress={ () => onPress() }
+      />
+      <ThemedDropdown
+        asOverlay
+        closeOnChange
+        overlayRef={ pickerRef }
+        header={ t('Import backup') }
+        data={ names.map(value => ({ value, label: value })) }
+        onChange={ item => void onPress(item.value) }
       />
       <ConfirmOverlay
         overlayRef={ overlayRef }

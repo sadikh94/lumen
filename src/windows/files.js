@@ -19,7 +19,14 @@ export class Directory {
 }
 export const StorageAccessFramework = {
   requestDirectoryPermissionsAsync: async () => { const directoryUri = await window.lumen.chooseDirectory(); return { granted: !!directoryUri, directoryUri }; },
-  createFileAsync: async (directory, name) => directory + '/' + name,
+  createFileAsync: async (directory, name) => {
+    const path = directory + '/' + name;
+    let candidate = path;
+    for (let i = 1; new File(candidate).exists; i++) {
+      candidate = path.replace(/(\.[^./]+)?$/, ' (' + i + ')$1');
+    }
+    return candidate;
+  },
   writeAsStringAsync: async (path, value) => window.lumen.file('write', path, value)
 };
 export const readAsStringAsync = async path => window.lumen.file('read', path);

@@ -42,6 +42,7 @@ import { getPlayerQuality, getSavedTime } from 'Util/Player';
 import { getLastSavedEpisode } from 'Util/Player/savedTimeUtil';
 import { queryKeys } from 'Util/Query';
 import { filmToFilmCard } from 'Util/Film';
+import { resolveSiteImage } from 'Util/Film/siteImages';
 import { matchesHistoryFilm } from 'Util/LocalLibrary/history';
 import { resolveEpisodeSelection } from 'Util/Player/episodeSelection';
 import { openActor, openCategory, openFilm } from 'Util/Router';
@@ -59,6 +60,7 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
     downloadsPath,
     downloadsSaveSubtitles,
     downloadsSavePoster,
+    imagesFromMirror,
     isContinueBtnEnabled,
     isLocalLibrary,
     showVotesCount,
@@ -472,9 +474,11 @@ export function FilmScreenContainer({ route }: FilmScreenContainerProps) {
     const posterDestination = `${folderPath}/poster.${posterExtension}`;
 
     if (downloadsSavePoster && poster) {
+      const posterUrl = resolveSiteImage(poster, currentService, imagesFromMirror);
       const posterTask = createDownloadTask({
         id: uuid(),
-        url: poster,
+        url: posterUrl,
+        headers: posterUrl !== poster ? currentService.getHeaders(true, false) : undefined,
         destination: posterDestination,
         metadata: {
           groupId: id,

@@ -139,7 +139,13 @@ export type PlayerSubtitlesStyleKey =
   | 'playerSubtitlesColor'
   | 'playerSubtitlesBackgroundColor'
   | 'playerSubtitlesEdgeType'
-  | 'playerSubtitlesBottomOffset';
+  | 'playerSubtitlesBottomOffset'
+  | 'playerSecondSubtitlesSizeScale'
+  | 'playerSecondSubtitlesColor'
+  | 'playerSecondSubtitlesBackgroundColor'
+  | 'playerSecondSubtitlesEdgeType'
+  | 'playerSecondSubtitlesArrangement'
+  | 'playerSecondSubtitlesOffset';
 
 export interface PlayerSubtitlesStyleSetting {
   key: PlayerSubtitlesStyleKey;
@@ -193,3 +199,22 @@ export const PLAYER_SUBTITLES_STYLE_SETTINGS: PlayerSubtitlesStyleSetting[] = [
     isNumeric: true,
   },
 ];
+
+export const secondSubtitleSettings = (): PlayerSubtitlesStyleSetting[] => [
+  { key: 'playerSecondSubtitlesSizeScale', label: t('Size'), options: PLAYER_SUBTITLES_SIZE_OPTIONS, isNumeric: true },
+  { key: 'playerSecondSubtitlesColor', label: t('Color'), options: PLAYER_SUBTITLES_COLOR_OPTIONS },
+  { key: 'playerSecondSubtitlesBackgroundColor', label: t('Background'), options: PLAYER_SUBTITLES_BACKGROUND_OPTIONS },
+  { key: 'playerSecondSubtitlesEdgeType', label: t('Letter outline'), options: PLAYER_SUBTITLES_EDGE_OPTIONS },
+  {
+    key: 'playerSecondSubtitlesArrangement', label: t('Position'),
+    options: [
+      { value: 'above', label: t('Above the main ones') },
+      { value: 'below', label: t('Below the main ones') },
+      { value: 'top', label: t('At the top of the picture') },
+    ],
+  },
+  {
+    key: 'playerSecondSubtitlesOffset', label: t('Offset'), isNumeric: true,
+    options: [0, 1, 2, 4, 6, 8, 12, 16, 20].map(n => ({ value: String(n / 100), label: n + '%' })),
+  },
+].map(setting => ({ ...setting, label: t('Second subtitles') + ' · ' + setting.label })) as PlayerSubtitlesStyleSetting[];
