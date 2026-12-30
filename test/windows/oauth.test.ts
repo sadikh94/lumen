@@ -21,6 +21,8 @@ test('Bundled Windows Google client opens browser without configuration and comp
         opened++;
         const url = new URL(value);
         assert.equal(url.origin, 'https://accounts.google.com');
+        assert.match(url.searchParams.get('prompt')!, /select_account/);
+        assert.ok(url.searchParams.get('scope')!.split(' ').includes('https://www.googleapis.com/auth/drive.appdata'));
         assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
         assert.equal(url.searchParams.has('client_secret'), false);
         const callback = new URL(url.searchParams.get('redirect_uri')!);

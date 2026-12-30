@@ -7,7 +7,7 @@ const target = path.join(root, 'dist', 'windows', folderName);
 if (fs.existsSync(target)) throw new Error('Output already exists: ' + target + '. Keep the existing app/data; choose a new output folder before rebuilding.');
 fs.mkdirSync(path.dirname(target), { recursive: true });
 const stage = fs.mkdtempSync(path.join(root, 'dist', 'windows-stage-folder-'));
-const config = fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8');
+const config = require('./release-oauth.cjs')(fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8'), stage);
 if ((config.match(/^  output: .+$/gm) || []).length !== 1) throw new Error('Expected one output directory');
 const stagedConfig = path.join(stage, 'electron-builder.yml');
 fs.writeFileSync(stagedConfig, config.replace(/^  output: .+$/m, '  output: ' + JSON.stringify(stage)));

@@ -18,7 +18,7 @@ files:
   - assets/images/app-icon-all.png
 extraMetadata:
   main: windows/main.cjs
-  version: 1.7.0
+  version: 1.7.1
 win:
   icon: windows/lumen.ico
   signExecutable: false

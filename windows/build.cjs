@@ -2,7 +2,7 @@ const fs = require('node:fs'), path = require('node:path'), { spawnSync } = requ
 const root = path.resolve(__dirname, '..'), output = path.join(root, 'dist', 'windows-portable');
 fs.mkdirSync(output, { recursive: true });
 const stage = fs.mkdtempSync(path.join(root, 'dist', 'windows-stage-'));
-const config = fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8');
+const config = require('./release-oauth.cjs')(fs.readFileSync(path.join(__dirname, 'electron-builder.yml'), 'utf8'), stage);
 if ((config.match(/^  output: .+$/gm) || []).length !== 1) throw new Error('Expected one build output directory');
 const stagedConfig = path.join(stage, 'electron-builder.yml');
 fs.writeFileSync(stagedConfig, config.replace(/^  output: .+$/m, '  output: ' + JSON.stringify(stage)));

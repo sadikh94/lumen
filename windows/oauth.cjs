@@ -18,7 +18,9 @@ module.exports = ({ app, shell, safeStorage, handle, ipcMain, assertSender, sess
   };
   const resolveConfig = async () => {
     if (auth?.clientId) return validate(auth);
-    const bundled = bundledClientPath ?? path.join(__dirname, 'google-desktop-client.json');
+    const bundled = bundledClientPath ?? (app.isPackaged
+      ? path.join(process.resourcesPath, 'desktop-oauth.json')
+      : path.join(__dirname, 'google-desktop-client.json'));
     // A release includes its registered Desktop client. Obsolete manual
     // Windows settings must not override this with the Android Web client ID.
     if (fs.existsSync(bundled)) return validate(JSON.parse(fs.readFileSync(bundled, 'utf8')));
@@ -79,7 +81,7 @@ module.exports = ({ app, shell, safeStorage, handle, ipcMain, assertSender, sess
       server.listen(0, '127.0.0.1', () => {
         redirect = 'http://127.0.0.1:' + server.address().port + '/callback';
         const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-        url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: redirect, response_type: 'code', scope: 'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type: 'offline', prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' }).toString();
+        url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: redirect, response_type: 'code', scope: 'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type: 'offline', prompt: 'select_account consent', state, code_challenge: challenge, code_challenge_method: 'S256' }).toString();
         sendPhase('browser');
         shell.openExternal(url.href).catch(error => { clearTimeout(timer); server.close(); reject(error); });
       });
