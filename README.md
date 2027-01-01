@@ -58,9 +58,17 @@ Lumen 2.5 · 1440 × 900
 
 Lumen 2.5 · Эмулятор Android 13 · 1080 × 2340
 
+#### Светлая тема
+
 | Главная | Карточка фильма | Аниме | Радио |
 | :---: | :---: | :---: | :---: |
 | [![Главная на смартфоне](docs/screenshots/phone-home.png)](docs/screenshots/phone-home.png) | [![Карточка фильма на смартфоне](docs/screenshots/phone-details.png)](docs/screenshots/phone-details.png) | [![Аниме на смартфоне](docs/screenshots/phone-anime.png)](docs/screenshots/phone-anime.png) | [![Радио на смартфоне](docs/screenshots/phone-radio.png)](docs/screenshots/phone-radio.png) |
+
+#### Тёмная тема
+
+| Главная | Карточка фильма | Аниме | Радио |
+| :---: | :---: | :---: | :---: |
+| [![Главная на смартфоне в тёмной теме](docs/screenshots/phone-dark-home.png)](docs/screenshots/phone-dark-home.png) | [![Карточка фильма на смартфоне в тёмной теме](docs/screenshots/phone-dark-details.png)](docs/screenshots/phone-dark-details.png) | [![Аниме на смартфоне в тёмной теме](docs/screenshots/phone-dark-anime.png)](docs/screenshots/phone-dark-anime.png) | [![Радио на смартфоне в тёмной теме](docs/screenshots/phone-dark-radio.png)](docs/screenshots/phone-dark-radio.png) |
 
 ### Android TV
 
