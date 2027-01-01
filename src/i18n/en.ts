@@ -1,5 +1,8 @@
 /* eslint-disable max-len */
 const en = {
+  'Filmix': 'Filmix',
+  'Filmix: blocked by the rights holder.': 'Filmix: blocked by the rights holder.',
+  'Catalog and playback. Search terms and titles are sent over unencrypted HTTP.': 'Catalog and playback. Search terms and titles are sent over unencrypted HTTP.',
   'Enable Zona torrents': 'Enable Zona torrents',
   'Show torrent-only titles. Playback uses a limited temporary buffer; use Downloads to keep a file.': 'Show torrent-only titles. Playback uses a limited temporary buffer; use Downloads to keep a file.',
   'Studio': 'Studio',

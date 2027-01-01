@@ -19,10 +19,11 @@ import { ProfileInterface } from 'Type/Profile.interface';
 import { UserDataInterface } from 'Type/UserData.interface';
 import { openLinkInBrowser } from 'Util/Link';
 import { getLocalSeriesUpdates } from 'Util/LocalLibrary';
+import { isRecoverableSourceFailure } from 'Util/NetworkRecovery';
 import { queryKeys, STALE_TIME } from 'Util/Query';
 import { storage } from 'Util/Storage';
 
-import { getGlobalConfig } from './ConfigContext';
+import { getGlobalConfig, useConfigContext } from './ConfigContext';
 
 export const CREDENTIALS_STORAGE = 'CREDENTIALS_STORAGE';
 export const NOTIFICATIONS_STORAGE = 'NOTIFICATIONS_STORAGE';
@@ -45,7 +46,7 @@ export interface ServiceContextInterface {
   validateUrl: (url: string) => Promise<void>;
   viewProfile: () => void;
   resetNotifications: () => Promise<void>;
-  fetchUserData: () => Promise<UserDataInterface | null>;
+  fetchUserData: (background?: boolean) => Promise<UserDataInterface | null>;
   getNotifications: () => Promise<NotificationInterface[]>;
   viewPayments: () => void;
   reLogin: () => Promise<void>;
@@ -79,6 +80,7 @@ const ServiceContext = createContext<ServiceContextInterface>({
 
 export const ServiceProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
+  const { enabledSources, isConfigured } = useConfigContext();
 
   const [selectedServiceId, setSelectedServiceId] = useState<ApiServiceType>(DEFAULT_SERVICE);
   const [currentService, setSelectedService] = useState<ApiInterface>(services[selectedServiceId]);
@@ -90,7 +92,7 @@ export const ServiceProvider = ({ children }: { children: ReactNode }) => {
   const { data: profile = null } = useQuery<ProfileInterface | null>({
     queryKey: profileKey,
     queryFn: () => currentService.getProfile(),
-    enabled: isSignedIn,
+    enabled: isSignedIn && isConfigured && enabledSources.includes('REZKA'),
     staleTime: STALE_TIME.LONG,
   });
 
@@ -156,10 +158,10 @@ export const ServiceProvider = ({ children }: { children: ReactNode }) => {
   const reLogin = useCallback(async () => {
     const data = storage.getMiscStorage().load<{ name: string; password: string }>(CREDENTIALS_STORAGE);
 
-    currentService.logout();
-
     if (data && data.name && data.password) {
       await login(data.name, data.password);
+    } else {
+      setIsSignedIn(currentService.isSignedIn());
     }
   }, [currentService, login]);
 
@@ -295,15 +297,19 @@ export const ServiceProvider = ({ children }: { children: ReactNode }) => {
   /**
    * Fetch the user data for the current service
    */
-  const fetchUserData = useCallback(async () => {
+  const fetchUserData = useCallback(async (background = false) => {
+    let stale: UserDataInterface | undefined;
     try {
-      const cachedData = storage.getMiscStorage().loadString(USER_DATA_STORAGE_CACHE);
+      const cachedData = storage.getMiscStorage().load<{ data: UserDataInterface; ttl: number }>(USER_DATA_STORAGE_CACHE);
 
-      if (cachedData) {
-        const { data, ttl } = JSON.parse(cachedData) as { data: UserDataInterface; ttl: number };
+      if (cachedData && Array.isArray(cachedData.data?.notifications)) {
+        const { data, ttl } = cachedData;
+        if (getGlobalConfig().isLocalLibrary && Array.isArray(data.updates) && Date.now() < ttl + 86_400_000) {
+          stale = { notifications: [], updates: data.updates };
+        }
 
         // a cache written by an older build lacks `updates`; local mode needs them, so refetch
-        if (Date.now() < ttl && (!getGlobalConfig().isLocalLibrary || data.updates)) {
+        if (Date.now() < ttl && (!getGlobalConfig().isLocalLibrary || Array.isArray(data.updates))) {
           updateNotifications(selectNotifications(data));
           updateProfile({ premiumDays: data.premiumDays });
 
@@ -325,6 +331,13 @@ export const ServiceProvider = ({ children }: { children: ReactNode }) => {
 
       return userData;
     } catch (error) {
+      if (isRecoverableSourceFailure(error)) {
+        if (stale && getGlobalConfig().isLocalLibrary) {
+          updateNotifications(selectNotifications(stale));
+          return stale;
+        }
+        if (background) return null;
+      }
       NotificationStore.displayError(error as Error);
 
       return null;

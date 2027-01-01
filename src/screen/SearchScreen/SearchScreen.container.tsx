@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FilmPagerQueryData, useFilmPager } from 'Component/FilmPager/useFilmPager';
 import { ThemedOverlayRef } from 'Component/ThemedOverlay/ThemedOverlay.type';
+import { filmixFilterData } from '../../source/adapters/FilmixSourceAdapter';
 import { useConfigContext, useIsTV } from 'Context/ConfigContext';
 import { useServiceContext } from 'Context/ServiceContext';
 import {
@@ -52,7 +53,7 @@ const loadUserSuggestions = (): string[] => (
 
 export function SearchScreenContainer() {
   const isTV = useIsTV();
-  const { enabledSources, zonaShowAdult, zonaTorrentsEnabled } = useConfigContext();
+  const { enabledSources, filmixEnabled, zonaShowAdult, zonaTorrentsEnabled } = useConfigContext();
   // a search handed to the app from outside (the Android TV search box) is waiting by
   // the time this mounts, since opening the screen is how it got here
   const [query, setQuery] = useState(consumeTvSearchRequest);
@@ -75,7 +76,7 @@ export function SearchScreenContainer() {
   const [activeFilters, setActiveFilters] = useState<(ContentFilters & {
     query: string; paths: string[]; zonaPaths: string[];
   }) | null>(null);
-  const resultKey = (activeFilters ? 'filters:' + JSON.stringify(activeFilters) : query) + ':sources:' + enabledSources.join(',') + ':torrents:' + zonaTorrentsEnabled;
+  const resultKey = (activeFilters ? 'filters:' + JSON.stringify(activeFilters) : query) + ':sources:' + enabledSources.join(',') + ':filmix:' + filmixEnabled + ':torrents:' + zonaTorrentsEnabled;
 
   const { pagerItems, isLoading, onPreLoad, onNextLoad } = useFilmPager({
     queryKey: [...queryKeys.films.search(resultKey), zonaShowAdult],
@@ -96,6 +97,8 @@ export function SearchScreenContainer() {
         ? Promise.resolve({ films: [], totalPages: 1 })
         : activeFilters.query
         ? adapter.search(activeFilters.query, sourcePage)
+        : adapter.source === ContentSource.FILMIX
+          ? adapter.getFilms!('https://filmixapp.cyou/catalog', sourcePage)
         : adapter.source === ContentSource.ZONA
           ? combineCatalogs(activeFilters.zonaPaths.map(path => () => adapter.getFilms!(path, sourcePage)))
           : adapter.source === ContentSource.ANIXART
@@ -104,7 +107,8 @@ export function SearchScreenContainer() {
               : adapter.getFilms!('https://anixart-app.com/catalog' + (activeFilters.types?.length === 1 ? '?country=' + encodeURIComponent(activeFilters.types[0] === FilmType.DONGHUA ? 'Китай' : 'Япония') : ''), sourcePage))
           : combineCatalogs(activeFilters.paths.map(path => () => currentService.getFilms(sourcePage, path, {}))),
       prepareCard: async (card, adapter) => {
-        const film = await adapter.getFilm(card.link, { deferSeriesInfo: true });
+        const film = (adapter.source === ContentSource.FILMIX && filmixFilterData(card.link))
+          || await adapter.getFilm(card.link, { deferSeriesInfo: true });
         if (!film || !matchesContentFilters(film, activeFilters)) return null;
         return {
           ...card, type: film.type, originalTitle: film.originalTitle,

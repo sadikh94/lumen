@@ -2,6 +2,7 @@ import { FilmStreamInterface } from './FilmStream.interface';
 
 export interface FilmVideoInterface {
   streams: FilmStreamInterface[];
+  directPlayback?: boolean;
   subtitles?: SubtitleInterface[];
   storyboardUrl?: string;
 }

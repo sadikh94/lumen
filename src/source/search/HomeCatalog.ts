@@ -6,6 +6,7 @@ export const MULTI_SOURCE_HOME_TABS = new Set(['new', 'slider', 'soon', 'watchin
 
 export const homeCatalogLinks = (tab: string, source: ContentSource): string[] => {
   if (!MULTI_SOURCE_HOME_TABS.has(tab)) return [];
+  if (source === ContentSource.FILMIX) return ['https://filmixapp.cyou/catalog?tab=' + tab];
   if (source === ContentSource.ANIXART) return ['https://anixart-app.com/catalog?homeTab=' + tab];
   if (source !== ContentSource.ZONA) return [];
   if (tab === 'new') return ['https://w1.zona.im/updates/movies', 'https://w1.zona.im/updates/tvseries'];

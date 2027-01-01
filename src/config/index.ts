@@ -44,6 +44,7 @@ export type DeviceConfigType = {
   hiddenBroadcastTabs: string[];
   broadcastDisplayMode: FilmDisplayMode;
   zonaShowAdult: boolean;
+  filmixEnabled: boolean;
   zonaTorrentsEnabled: boolean;
   showEpisodeUpdateCount: boolean;
   tabPosition: TabPosition;
@@ -172,6 +173,7 @@ export const defaultConfig: DeviceConfigType = {
   hiddenBroadcastTabs: [],
   broadcastDisplayMode: 'grid',
   zonaShowAdult: false,
+  filmixEnabled: true,
   zonaTorrentsEnabled: false,
   showEpisodeUpdateCount: true,
   tabPosition: 'bottom',
@@ -275,6 +277,7 @@ export const CONFIG_KEY_SECTIONS = {
   hiddenBroadcastTabs: BACKUP_SECTION.SETTINGS_APPEARANCE,
   broadcastDisplayMode: BACKUP_SECTION.SETTINGS_APPEARANCE,
   zonaShowAdult: BACKUP_SECTION.SETTINGS_APPEARANCE,
+  filmixEnabled: BACKUP_SECTION.SETTINGS_NETWORK,
   zonaTorrentsEnabled: BACKUP_SECTION.SETTINGS_NETWORK,
   showEpisodeUpdateCount: BACKUP_SECTION.SETTINGS_APPEARANCE,
   tabPosition: BACKUP_SECTION.SETTINGS_APPEARANCE,

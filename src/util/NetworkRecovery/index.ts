@@ -9,7 +9,7 @@ export const isRecoverableSourceFailure = (error: unknown, now = Date.now()): bo
 
   return /^HDRezka не вернула (?:рейтинги|данные фильма)\./.test(message)
     || /^(?:Service Temporarily Unavailable|Service Unavailable)$/i.test(message)
-    || /^(?:(?:Zona|Anixart|HDRezka):\s*)?HTTP (?:502|503|504)\b/i.test(message)
+    || /^(?:(?:Zona|Anixart|HDRezka):\s*)?HTTP (?:500|502|503|504)\b/i.test(message)
     || /^(?:Zona не ответила|Anixart не ответил|Источник не ответил) вовремя\./.test(message)
     || /^(?:HDRezka не ответила|Дополнительный источник не ответил) вовремя\./.test(message)
     || /^(?:Network request timed out|Request timed out|The operation timed out)(?:[.:]|$)/i.test(message);

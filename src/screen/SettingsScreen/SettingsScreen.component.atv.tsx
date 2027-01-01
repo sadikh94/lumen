@@ -134,6 +134,7 @@ export function SettingsScreenComponent({
   hiddenBroadcastTabs,
   broadcastDisplayMode,
   zonaShowAdult,
+  filmixEnabled,
   zonaTorrentsEnabled,
   showEpisodeUpdateCount,
   homeDisplayMode,
@@ -504,11 +505,18 @@ export function SettingsScreenComponent({
       />
       <SettingMultiSelect
         title={ t('Content sources') }
-        subtitle={ t('Checked sources are used in catalogs, search and bookmark updates.') }
+        subtitle={ t('Checked sources are used in catalogs, search and bookmark updates.') + ' Filmix — ' + t('Catalog and playback. Search terms and titles are sent over unencrypted HTTP.') }
         IconComponent={ Layers }
-        values={ enabledSources }
-        options={ [{ value: 'ZONA', label: 'Zona' }, { value: 'REZKA', label: 'HDRezka' }, { value: 'ANIXART', label: 'Anixart' }] }
-        onChange={ values => onConfigUpdate('enabledSources', values) }
+        values={ filmixEnabled ? [...enabledSources, 'FILMIX'] : enabledSources }
+        options={ [{ value: 'ZONA', label: 'Zona' }, { value: 'REZKA', label: 'HDRezka' }, { value: 'ANIXART', label: 'Anixart' }, { value: 'FILMIX', label: 'Filmix' }] }
+        onChange={ values => {
+          const next = values.includes('FILMIX');
+          if (next !== filmixEnabled) onConfigUpdate('filmixEnabled', next);
+          const other = values.filter(value => value !== 'FILMIX');
+          if (other.length !== enabledSources.length || other.some(value => !enabledSources.includes(value))) {
+            onConfigUpdate('enabledSources', other);
+          }
+        } }
       />
       <SettingMultiSelect
         title={ t('Hidden countries') }

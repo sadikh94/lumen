@@ -17,6 +17,7 @@ export const bookmarkFilmIdentity = (card: FilmCardInterface, registered = getRe
   const source = sourceForLink(card.link);
   const prefix = source + ':';
   const nativeId = card.id.startsWith(prefix) ? card.id.slice(prefix.length)
+    : source === ContentSource.FILMIX ? pathFor(card.link).match(/^\/post\/(\d+)/)?.[1]
     : source === ContentSource.ANIXART ? pathFor(card.link).match(/^\/release\/(\d+)/)?.[1]
       : source === ContentSource.REZKA ? pathFor(card.link).match(/\/(\d+)-/)?.[1] ?? (/^\d+$/.test(card.id) ? card.id : undefined)
         : undefined;

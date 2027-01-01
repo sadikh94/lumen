@@ -18,11 +18,13 @@ import HomeScreenComponentTV from './HomeScreen.component.atv';
 export function HomeScreenContainer() {
   const cacheRevision = useSyncExternalStore(subscribeCardCache, cardCacheRevision);
   const { currentService } = useServiceContext();
-  const { homeTabOrder, hiddenHomeTabs, tabPosition, homeDisplayMode, enabledSources, zonaShowAdult, zonaTorrentsEnabled } = useConfigContext();
+  const { homeTabOrder, hiddenHomeTabs, tabPosition, homeDisplayMode, enabledSources: configured, filmixEnabled, zonaShowAdult, zonaTorrentsEnabled } = useConfigContext();
+  const enabledSources = useMemo(() => filmixEnabled ? [...configured, ContentSource.FILMIX] : configured, [configured, filmixEnabled]);
+  const filmixTab = (id: string) => filmixEnabled && ['zona-movies', 'zona-series', 'zona-cartoons'].includes(id);
   const isTV = useIsTV();
   const sortingOptions = useMemo(() => currentService.getFilmSortingOptions(), [currentService]);
   const menuItems = useMemo(() => arrangeHomeMenu(
-    getHomeMenu(currentService.getHomeMenu()).filter(item => MULTI_SOURCE_HOME_TABS.has(item.id) || isSourceEnabled(sourceForLink(item.path))), homeTabOrder, hiddenHomeTabs,
+    getHomeMenu(currentService.getHomeMenu()).filter(item => MULTI_SOURCE_HOME_TABS.has(item.id) || filmixTab(item.id) || isSourceEnabled(sourceForLink(item.path))), homeTabOrder, hiddenHomeTabs,
   ), [currentService, homeTabOrder, hiddenHomeTabs, enabledSources]);
   const initialIndex = 0;
   const queryClient = useQueryClient();
@@ -35,10 +37,10 @@ export function HomeScreenContainer() {
     initialIndex,
     prefetchAdjacent: false,
     initialDataUpdatedAt: 0,
-    getInitialFilms: menuItem => getHomeCardCache().catalog(menuItem.id + ':adult:' + zonaShowAdult + ':torrents:' + zonaTorrentsEnabled + ':'),
+    getInitialFilms: menuItem => getHomeCardCache().catalog(menuItem.id + ':filmix:' + filmixEnabled + ':adult:' + zonaShowAdult + ':torrents:' + zonaTorrentsEnabled + ':'),
     fetchFilms: async (menuItem: MenuItemInterface, page: number, sort?: string, isRefresh?: boolean) => {
       const result = await fetchCatalog(menuItem, page, sort, isRefresh);
-      if (page === 1) getHomeCardCache().rememberCatalog(menuItem.id + ':adult:' + zonaShowAdult + ':torrents:' + zonaTorrentsEnabled + ':' + (sort ?? ''), result);
+      if (page === 1) getHomeCardCache().rememberCatalog(menuItem.id + ':filmix:' + filmixEnabled + ':adult:' + zonaShowAdult + ':torrents:' + zonaTorrentsEnabled + ':' + (sort ?? ''), result);
       return result;
     },
   });
@@ -62,10 +64,10 @@ export function HomeScreenContainer() {
           });
         } : undefined);
       }
-      if (!isSourceEnabled(sourceForLink(menuItem.path))) return { films: [], totalPages: 1 };
+      if (!filmixTab(menuItem.id) && !isSourceEnabled(sourceForLink(menuItem.path))) return { films: [], totalPages: 1 };
       const adapter = sourceRouter.getAdapterForLink(menuItem.path);
-      if (adapter?.getFilms) {
-        if (adapter.source !== ContentSource.ZONA) {
+      if (adapter?.getFilms || filmixTab(menuItem.id)) {
+        if (adapter?.getFilms && adapter.source !== ContentSource.ZONA) {
           const result = await adapter.getFilms(menuItem.path, page, { deferMetadata: true });
           result.films.forEach(card => registerUnifiedFilm(adapter.normalizeFilmCard(card)));
           return result;
@@ -79,7 +81,7 @@ export function HomeScreenContainer() {
               films: previous.films.map(card => updates.find(update => update.previousLink === card.link)?.card ?? card),
             } : previous);
           }, {
-            sources: [ContentSource.ZONA],
+            sources: [ContentSource.ZONA, ContentSource.FILMIX],
             loadSource: (source, sourcePage, onProgress) => source.getFilms!(menuItem.path, sourcePage,
               { deferMetadata: true, onProgress }),
             prepareCard: async card => card,

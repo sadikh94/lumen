@@ -21,7 +21,8 @@ export async function customFetch(
   input: RequestInfo | URL,
   init?: RequestInit | undefined,
   retried = false,
-  jar = cookiesManager
+  jar = cookiesManager,
+  readOnlyForm = false
 ): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const { hostname } = new URL(url);
@@ -35,7 +36,7 @@ export async function customFetch(
     },
     credentials: 'omit', // Omit cookies and handle ourselves
     keepalive: true,
-  });
+  }, undefined, undefined, readOnlyForm);
 
   setCookies(hostname, res, jar);
 

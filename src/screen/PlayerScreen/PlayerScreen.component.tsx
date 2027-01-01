@@ -2,20 +2,18 @@ import { Page } from 'Component/Page';
 import { Player } from 'Component/Player';
 import { PLAYER_SCREEN } from 'Navigation/navigationRoutes';
 import RouterStore from 'Store/Router.store';
-import { FilmInterface } from 'Type/Film.interface';
-import { FilmVideoInterface } from 'Type/FilmVideo.interface';
-import { FilmVoiceInterface } from 'Type/FilmVoice.interface';
+import { useEffect, useState } from 'react';
+import { goBack } from 'Util/Navigation';
 
 import { PlayerScreenComponentProps } from './PlayerScreen.type';
 
 export const PlayerScreen = () => {
-  const { video, film, voice, isOffline, quality } = RouterStore.popData(PLAYER_SCREEN) as {
-    video: FilmVideoInterface;
-    film: FilmInterface;
-    voice: FilmVoiceInterface;
-    isOffline: boolean;
-    quality?: string;
-  };
+  const [session] = useState(() => RouterStore.popData(PLAYER_SCREEN) as PlayerScreenComponentProps | null);
+  useEffect(() => {
+    if (!session) goBack();
+  }, [session]);
+  if (!session) return null;
+  const { video, film, voice, isOffline, quality } = session;
 
   return (
     <PlayerScreenComponent

@@ -45,7 +45,8 @@ export const PlayerVideoSelectorContainer = forwardRef<PlayerVideoSelectorRef, P
     },
     ref
   ) => {
-    const { voices: allVoices = [] } = film;
+    const [discovery, setDiscovery] = useState<{ link: string; items: FilmVoiceInterface[] }>();
+    const allVoices = !isOffline && discovery?.link === film.link ? discovery.items : film.voices ?? [];
     const {
       isTV,
       isFirestore,
@@ -91,62 +92,54 @@ export const PlayerVideoSelectorContainer = forwardRef<PlayerVideoSelectorRef, P
     const selectedVideosRef = useRef<FilmVideoInterface | null>(null);
     const selectedVoicesRef = useRef<FilmVoiceInterface | null>(null);
 
-    const zonaVoiceDiscoveryRef = useRef(false);
-
-    useEffect(() => {
-      zonaVoiceDiscoveryRef.current = false;
-    }, [film.link]);
-
     const isMountedRef = useRef(false);
-
     const [isVoiceDiscoveryLoading, setIsVoiceDiscoveryLoading] = useState(false);
     const [isSelectorOpen, setIsSelectorOpen] = useState(false);
     useImperativeHandle(ref, () => ({
       open: async () => {
         setIsSelectorOpen(true);
         overlayRef.current?.open();
-        const playbackAdapter = sourcePlaybackRouter.getAdapterForFilmLink(film.link);
-        if (isOffline || !playbackAdapter || zonaVoiceDiscoveryRef.current) return;
-        zonaVoiceDiscoveryRef.current = true;
-        setIsVoiceDiscoveryLoading(true);
-        try {
-          const discovered = await playbackAdapter.getFilmVoices(film);
-          if (discovered.length) {
-            const current = getContextVoice() ?? selectedVoice;
-            const available = visibleVoices(discovered, hidePremiumVoices);
-            const next = available.find((voice) => voice.identifier === current?.identifier)
-              ?? available.find((voice) => voice.isActive) ?? available[0] ?? {} as FilmVoiceInterface;
-            setSelectedVoice({
-              ...next, seasonNumber: getSavedSelection(next, savedTime ?? getSavedTime(film)).seasonNumber,
-            });
-            onVoicesUpdate?.(discovered);
-          } else {
-            zonaVoiceDiscoveryRef.current = false;
-          }
-        } catch (error) {
-          zonaVoiceDiscoveryRef.current = false;
-          NotificationStore.displayError(error as Error);
-        } finally {
-          setIsVoiceDiscoveryLoading(false);
-          zonaVoiceDiscoveryRef.current = false;
-        }
       },
       close: () => { setIsSelectorOpen(false); overlayRef.current?.close(); },
     }));
-    const supplementedLinkRef = useRef<string | undefined>(undefined);
+
     useEffect(() => {
-      const supplementalLink = film.metadataSourceFilm?.link;
-      if (!isSelectorOpen || isVoiceDiscoveryLoading || !supplementalLink
-        || supplementedLinkRef.current === supplementalLink) return;
+      if (!isSelectorOpen || isOffline) return;
       const adapter = sourcePlaybackRouter.getAdapterForFilmLink(film.link);
-      if (!adapter || isOffline) return;
-      supplementedLinkRef.current = supplementalLink;
+      if (!adapter) return;
       let cancelled = false;
-      void adapter.getFilmVoices(film).then((updated) => {
-        if (!cancelled && updated.length) onVoicesUpdate?.(updated);
-      }).catch(() => { supplementedLinkRef.current = undefined; });
-      return () => { cancelled = true; supplementedLinkRef.current = undefined; };
-    }, [film.link, film.metadataSourceFilm?.link, isSelectorOpen, isVoiceDiscoveryLoading, isOffline, onVoicesUpdate]);
+      let published = false;
+      const publish = (tracks: FilmVoiceInterface[]) => {
+        if (cancelled || !tracks.length) return;
+        const available = visibleVoices(tracks, hidePremiumVoices);
+        if (!available.length && !published) return;
+        published = true;
+        setIsVoiceDiscoveryLoading(false);
+        setDiscovery({ link: film.link, items: tracks });
+        onVoicesUpdate?.(tracks);
+        const preferred = getContextVoice();
+        const next = available.find(v => v.identifier === preferred?.identifier)
+          ?? available.find(v => v.isActive) ?? available[0];
+        if (!next) return;
+        const seasonNumber = getSavedSelection(next, savedTime ?? getSavedTime(film)).seasonNumber;
+        setSelectedVoice(current => available.some(v => v.identifier === current?.identifier)
+          ? current : { ...next, seasonNumber });
+      };
+      setIsVoiceDiscoveryLoading(!voices.length);
+      void adapter.getFilmVoices(film, publish).then(tracks => {
+        if (cancelled) return;
+        if (tracks.length && !visibleVoices(tracks, hidePremiumVoices).length) {
+          setDiscovery({ link: film.link, items: tracks });
+          onVoicesUpdate?.(tracks);
+        } else publish(tracks);
+      }).catch(error => {
+        if (cancelled || published || voices.length) return;
+        if (error instanceof Error && error.message === 'Filmix: blocked by the rights holder.') {
+          NotificationStore.displayMessage(t('Filmix: blocked by the rights holder.'));
+        } else NotificationStore.displayError(error as Error);
+      }).finally(() => { if (!cancelled) setIsVoiceDiscoveryLoading(false); });
+      return () => { cancelled = true; };
+    }, [film.link, film.metadataSourceFilm?.link, isSelectorOpen, isOffline, hidePremiumVoices]);
 
     const getContextVoice = () => {
       const { id } = film;

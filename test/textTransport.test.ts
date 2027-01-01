@@ -13,6 +13,18 @@ test('gateway reads retry once, writes never replay, body stalls time out', asyn
   const stalled = createTextTransport((async () => ({ text: () => new Promise(() => {}) })) as unknown as typeof fetch);
   await assert.rejects(stalled('https://source.test', {}, 15), /вовремя/);
 });
+test('HTTP 500 gets one retry for reads only', async () => {
+  let calls = 0;
+  const transport = createTextTransport(async () => {
+    calls++;
+    return new Response('failure', { status: 500 });
+  });
+  assert.equal((await transport('https://source.test')).response.status, 500);
+  assert.equal(calls, 2);
+  await transport('https://source.test', { method: 'POST' });
+  assert.equal(calls, 3);
+});
+
 test('host concurrency is bounded and cancelling a queued read prevents fetch', async () => {
   const releases: (() => void)[] = [];
   let calls = 0;

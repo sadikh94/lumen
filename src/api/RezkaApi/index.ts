@@ -17,12 +17,13 @@ import { RatingInterface } from 'Type/Rating.interface';
 import { ScheduleItemInterface } from 'Type/ScheduleItem.interface';
 import { VoiceRatingInterface } from 'Type/VoiceRating.interface';
 import { clearWebCookies, getClearanceUserAgent, isSolvingCloudflare } from 'Util/Cloudflare';
+import { isRecoverableSourceFailure } from 'Util/NetworkRecovery';
 import { buildCookies, cookiesManager, guestCookies, setCookie } from 'Util/Cookies';
 import { decodeHtml } from 'Util/Html';
 import { safeJsonParse } from 'Util/Json';
 import { HTMLElementInterface, parseHtml } from 'Util/Parser';
 import { processPromisesBatch } from 'Util/Promise';
-import { executeGet, executePostEncoded, executePostFormData, formatURI, NotFoundError, Variables } from 'Util/Request';
+import { executeGet, executePostEncoded, executePostFormData, formatURI, getFetch, handleRequestError, NotFoundError, Variables } from 'Util/Request';
 import { storage } from 'Util/Storage';
 import { RezkaReadQueue } from 'Util/RezkaReadQueue';
 import { getGlobalConfig } from 'Context/ConfigContext';
@@ -118,8 +119,8 @@ type RezkaApiInterface = ApiInterface & {
   loadConfig: () => ApiInterfaceConfig;
 
   // connection
-  getHeaders: (includeHeaders?: boolean, guest?: boolean) => Record<string, string>;
-  validateUrl: (url: string, guest?: boolean) => Promise<void>;
+  getHeaders: (includeHeaders?: boolean, guest?: boolean, target?: string) => Record<string, string>;
+
   postRequest: (query: string, variables?: Variables) => Promise<string>;
   fetchPage: (query: string, variables?: Variables, options?: { background?: boolean }) => Promise<HTMLElementInterface>;
   postJson: <T>(query: string, variables?: Variables) => Promise<T | null>;
@@ -217,8 +218,8 @@ const RezkaApi: RezkaApiInterface = {
     return this.getConfig('cdn') || this.defaultCDNs[0];
   },
 
-  getHeaders(includeHeaders, guest = !!includeHeaders && getGlobalConfig().guestVideos) {
-    const { hostname } = new URL(guest ? this.getConfig('provider') : this.getProvider());
+  getHeaders(includeHeaders, guest = !!includeHeaders && getGlobalConfig().guestVideos, target?: string) {
+    const { hostname } = new URL(target ?? (guest ? this.getConfig('provider') : this.getProvider()));
 
     const headers: Record<string, string> = {
       // A provider behind Cloudflare pins its clearance cookie to the user agent that
@@ -229,7 +230,7 @@ const RezkaApi: RezkaApiInterface = {
       'User-Agent': getClearanceUserAgent(hostname) ?? this.getConfig('userAgentNew'),
     };
 
-    if (!guest && this.getConfig('officialMode')) {
+    if (!guest && this.getConfig('officialMode') && (!target || target === this.officialMirror)) {
       headers['X-Hdrezka-Android-App'] = '1';
       headers['X-Hdrezka-Android-App-Version'] = '2.2.1';
     }
@@ -252,8 +253,12 @@ const RezkaApi: RezkaApiInterface = {
     const provider = guest ? this.getConfig('provider') : this.getProvider();
     const headers = this.getHeaders(false, guest);
     const jar = guest ? guestCookies : cookiesManager;
-    const key = JSON.stringify(['GET', guest, provider, query, variables, headers]);
-    return rezkaReadQueue.run(key, (signal) => executeGet(query, provider, headers, variables, signal, jar), options?.background);
+    // Saved cards can still carry the previous mirror's absolute URL.
+    const origin = new URL(provider).origin;
+    const saved = /^(?:https?:)?\/\//i.test(query) ? new URL(query, origin) : undefined;
+    const path = saved ? origin + saved.pathname + saved.search : query;
+    const key = JSON.stringify(['GET', guest, provider, path, variables, headers]);
+    return rezkaReadQueue.run(key, signal => executeGet(path, provider, headers, variables, signal, jar), options?.background, undefined, origin);
   },
 
   async postRequest(query, variables = {}) {
@@ -265,7 +270,7 @@ const RezkaApi: RezkaApiInterface = {
     const ratings = query === '/engine/ajax/quick_content.php';
     const suggestions = query === '/engine/ajax/search.php';
     return ratings || suggestions
-      ? rezkaReadQueue.run(JSON.stringify(['POST', provider, query, variables, headers]), execute, ratings, suggestions ? 'suggestions' : undefined)
+      ? rezkaReadQueue.run(JSON.stringify(['POST', provider, query, variables, headers]), execute, ratings, suggestions ? 'suggestions' : undefined, new URL(provider).origin)
       : execute();
   },
 
@@ -283,10 +288,17 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   validateGuest() {
-    return this.validateUrl(this.getConfig('provider'), true);
+    return this.validateUrl(this.getConfig('provider'), true, true);
   },
 
-  async validateUrl(url: string, guest: boolean = false) {
+  async validateUrl(url: string, guest = false, mirror = false) {
+    let target: URL;
+    try {
+      target = new URL(url);
+      if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) throw new Error();
+    } catch {
+      throw new Error(t('Invalid URL'));
+    }
     const controller = new AbortController();
     // Checked on a repeat rather than fired once. A provider behind Cloudflare is
     // challenged on first contact and the solve happens inside this very call -- it
@@ -312,17 +324,24 @@ const RezkaApi: RezkaApiInterface = {
     }, VALIDATE_URL_TIMEOUT_MS);
 
     try {
-      await executeGet(
-        url,
-        '',
-        this.getHeaders(false, guest),
-        {},
-        controller.signal,
-        guest ? guestCookies : cookiesManager
-      );
+      const headers = this.getHeaders(false, guest, target.origin);
+      const read = async (address: string) => {
+        const response = await getFetch(address, headers, controller.signal, guest ? guestCookies : cookiesManager);
+        handleRequestError(response);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.text();
+      };
+      try {
+        const body = await read(mirror ? target.origin : url);
+        if (mirror && !body.trim()) throw new Error(t('Invalid provider'));
+      } catch (error) {
+        if (!mirror || controller.signal.aborted || !(error instanceof Error) || !/^HTTP (500|502|503|504)\b/.test(error.message)) throw error;
+        const catalog = await read(target.origin + '/new');
+        if (!/b-content__inline_item|b-post__title|b-content__inline_items/.test(catalog)) throw error;
+      }
     } catch (error) {
-      console.error(error);
-      throw new Error(t('Invalid URL'));
+      if (controller.signal.aborted) throw new Error('Request timed out');
+      throw error;
     } finally {
       clearInterval(timeoutId);
     }
@@ -429,10 +448,8 @@ const RezkaApi: RezkaApiInterface = {
     const root = getGlobalConfig().isLocalLibrary
       ? await publicUpdatesRead(() => this.fetchPage('/'), async signal => {
           const mirror = this.defaultProviders.find(provider => new URL(provider).hostname !== new URL(this.getProvider()).hostname)!;
-          const headers = { ...this.getHeaders() };
-          delete headers['X-Hdrezka-Android-App'];
-          delete headers['X-Hdrezka-Android-App-Version'];
-          return this.parseContent(await executeGet('/', mirror, headers, {}, signal));
+          const headers = this.getHeaders(false, true, mirror);
+          return this.parseContent(await executeGet('/', mirror, headers, {}, signal, guestCookies));
         })
       : await this.fetchPage('/');
 
@@ -921,12 +938,14 @@ const RezkaApi: RezkaApiInterface = {
     // back would rebuild the whole document for nothing
     const guest = getGlobalConfig().guestVideos;
     const videoProvider = guest ? this.getConfig('provider') : this.getProvider();
-    const videoLink = videoProvider === this.getProvider() ? link : updateUrlHost(link, videoProvider);
-    const videoPage = this.getRequest(videoLink, {}, { ...options, video: true });
+    const videoPage = this.getRequest(link, {}, { ...options, video: true });
     // Only the account page knows the user's bookmarks, ratings and watch history.
     const [res, accountPage] = await Promise.all([
       videoPage,
-      guest && this.isSignedIn() ? this.getRequest(link, {}, options) : videoPage,
+      guest && this.isSignedIn() ? this.getRequest(link, {}, options).catch(error => {
+        if (isRecoverableSourceFailure(error)) return videoPage;
+        throw error;
+      }) : videoPage,
     ]);
     const playerRoot = this.parseContent(res);
     const root = accountPage === res && videoProvider === this.getProvider()
@@ -1082,7 +1101,7 @@ const RezkaApi: RezkaApiInterface = {
     }
 
     film.description = root.querySelector('.b-post__description_text')?.rawText.trim();
-    film.isPendingRelease = !!root.querySelector('.b-post__go_status');
+    film.isPendingRelease = !!playerRoot.querySelector('.b-post__go_status');
     film.isRestricted = !!playerRoot.querySelector('.b-player__restricted__block_message');
     film.isRatingPosted = !!root.querySelector('.b-rating .current');
 

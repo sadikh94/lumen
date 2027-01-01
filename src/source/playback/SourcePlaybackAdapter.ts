@@ -9,6 +9,7 @@ export interface SourcePlaybackAdapter {
 
   getFilmVoices(
     film: FilmInterface,
+    onProgress?: (voices: FilmVoiceInterface[]) => void,
   ): Promise<FilmVoiceInterface[]>;
 
   getFilmSeasons(

@@ -5,6 +5,22 @@ import { runInNewContext } from 'node:vm';
 
 import ts from 'typescript';
 
+test('cloud resume only seeks for a newer, different episode checkpoint', () => {
+  const text = readFileSync('src/util/Player/index.ts', 'utf8');
+  const source = text.slice(text.indexOf('export const getFirestoreVideoTime'), text.indexOf('export const updatePlayerQuality'));
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const context = { exports: {} as any, formatTimestampKey: () => '1:2' };
+  runInNewContext(compiled, context);
+  const checkpoint = (time: number, updatedAt: number) => ({ voices: { dub: { timestamps: { '1:2': { time, updatedAt } } } } });
+  const read = (remote: unknown) => context.exports.getFirestoreVideoTime({ id: 'dub' }, remote, checkpoint(12, 10));
+  assert.equal(read(checkpoint(12, 11)), null);
+  assert.equal(read(checkpoint(1, 9)), null);
+  assert.equal(read({ voices: {} }), null);
+  assert.equal(read(checkpoint(55, 12)), 55);
+});
+
 function actions() {
   const text = readFileSync('src/component/Player/Player.container.tsx', 'utf8');
   const source = ts.createSourceFile('Player.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

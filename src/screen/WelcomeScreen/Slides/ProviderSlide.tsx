@@ -29,7 +29,7 @@ export const ProviderSlide = ({
   ...props
 }: BaseSlideProps) => {
   const { theme } = useAppTheme();
-  const { currentService, updateProvider, updateOfficialMode, logout, validateUrl } = useServiceContext();
+  const { currentService, updateProvider, updateOfficialMode } = useServiceContext();
   const [selectedProvider, setSelectedProvider] = useState<string | null>(currentService.getConfig('provider'));
   const [isOfficialMode, setIsOfficialMode] = useState<boolean>(!!currentService.getConfig('officialMode'));
 
@@ -42,13 +42,10 @@ export const ProviderSlide = ({
     reset: resetValidation,
   } = useMutation({
     mutationFn: async () => {
-      logout(true);
-
-      await validateUrl(currentService.getProvider());
+      await currentService.validateUrl(currentService.getProvider(), false, true);
     },
     onError: (error) => {
-      console.error(error);
-      NotificationStore.displayError(t('Invalid provider'));
+      NotificationStore.displayError(error);
     },
     // the slide reports the failure itself with a provider specific message
     meta: { silent: true },
@@ -77,9 +74,8 @@ export const ProviderSlide = ({
   }, [updateOfficialMode, resetValidation]);
 
   const handleNext = useCallback(() => {
-    logout(true);
     goNext?.();
-  }, [logout, goNext]);
+  }, [goNext]);
 
   return (
     <BaseSlide

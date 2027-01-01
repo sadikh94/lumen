@@ -12,6 +12,7 @@ export type ThemedSimpleListContainerProps = {
   data: ListItem[];
   value?: string,
   header?: string;
+  rowGap?: number;
   style?: StyleProp<ViewStyle>;
   onChange: (item: ListItem) => void;
   rightAdditionalElement?: (item: ListItem, isFocused: boolean, isSelected: boolean) => ReactElement | null;

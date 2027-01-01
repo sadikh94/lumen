@@ -15,6 +15,7 @@ export const ThemedDropdownComponent = ({
   data,
   value,
   header,
+  rowGap,
   asOverlay,
   style,
   inputLabel,
@@ -38,6 +39,7 @@ export const ThemedDropdownComponent = ({
           data={ data ?? [] }
           value={ value }
           header={ header }
+          rowGap={ rowGap }
           onChange={ (item) => {
             if (closeOnChange) {
               (overlayRef || componentOverlayRef).current?.close();

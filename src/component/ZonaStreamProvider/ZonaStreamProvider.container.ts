@@ -188,6 +188,14 @@ export const rejectZonaStreamRequest = (
 export const rejectActiveZonaStreamRequest = (
   error: string,
 ): void => {
+  if (!activeRequest && !webViewReady && requestQueue.length) {
+    const waiting = requestQueue.shift()!;
+    clearTimeout(waiting.waitingTimeout);
+    clearRecovery();
+    waiting.reject(new Error(error || 'Zona stream provider unavailable'));
+    processNext();
+    return;
+  }
   failActiveRequest(
     new Error(error || 'Zona stream request failed'),
   );

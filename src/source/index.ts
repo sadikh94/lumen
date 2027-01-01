@@ -1,8 +1,14 @@
+import FilmixSourceAdapter from './adapters/FilmixSourceAdapter';
+import { getRegisteredUnifiedFilm } from './search/UnifiedFilmRegistry';
+import { ContentSource } from './types/ContentSource';
+import { withFilmix } from './playback/Filmix';
 import RezkaApi from 'Api/RezkaApi';
 import { getGlobalConfig } from 'Context/ConfigContext';
 import { setSourceSelection } from './types/SourceSelection';
 
-setSourceSelection(() => getGlobalConfig().enabledSources);
+const filmixEnabled = () => getGlobalConfig().filmixEnabled;
+const filmixId = (link: string) => getRegisteredUnifiedFilm(link)?.sources.find(s => s.source === ContentSource.FILMIX)?.nativeId;
+setSourceSelection(() => filmixEnabled() ? [...getGlobalConfig().enabledSources, ContentSource.FILMIX] : getGlobalConfig().enabledSources);
 import AnixartSourceAdapter from './adapters/AnixartSourceAdapter';
 import AnixartPlaybackAdapter from './playback/AnixartPlaybackAdapter';
 import { createSupplementedPlaybackAdapter } from './playback/createSupplementedPlaybackAdapter';
@@ -23,6 +29,7 @@ export const sourceAdapters = [
   AnixartSourceAdapter,
   ZonaSourceAdapter,
   RezkaSourceAdapter,
+  FilmixSourceAdapter,
 ];
 
 export const sourceResolver = new SourceResolver(sourceAdapters);
@@ -35,10 +42,17 @@ export const unifiedSearchService = createUnifiedSearchService(
 );
 
 export const sourcePlaybackAdapters = [
-  createSupplementedPlaybackAdapter(createZonaTorrentPlaybackAdapter(ZonaPlaybackAdapter, startTorrentEngine,
+  withFilmix(createSupplementedPlaybackAdapter(createZonaTorrentPlaybackAdapter(ZonaPlaybackAdapter, startTorrentEngine,
     () => getGlobalConfig().zonaTorrentsEnabled), RezkaApi, 'Zona',
-    () => String(getGlobalConfig().zonaTorrentsEnabled)),
-  createSupplementedPlaybackAdapter(AnixartPlaybackAdapter, RezkaApi, 'Anixart'),
+    () => String(getGlobalConfig().zonaTorrentsEnabled)), filmixEnabled, filmixId),
+  withFilmix(createSupplementedPlaybackAdapter(AnixartPlaybackAdapter, RezkaApi, 'Anixart'), filmixEnabled, filmixId),
+  ...[ContentSource.REZKA, ContentSource.FILMIX].map(source => withFilmix({
+    source,
+    getFilmVoices: async film => film.voices.filter(v => !v.id.startsWith('filmix:')),
+    getFilmSeasons: (film, voice) => RezkaApi.getFilmSeasons(film, voice),
+    getFilmStreamsByVoice: (film, voice) => RezkaApi.getFilmStreamsByVoice(film, voice),
+    getFilmStreamsByEpisodeId: (film, voice, season, episode) => RezkaApi.getFilmStreamsByEpisodeId(film, voice, season, episode),
+  }, filmixEnabled, filmixId)),
 ];
 
 export const sourcePlaybackRouter = new SourcePlaybackRouter(

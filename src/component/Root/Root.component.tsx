@@ -1,4 +1,4 @@
-﻿import {
+import {
   completeHandler,
   getExistingDownloadTasks,
   setConfig as setDownloaderConfig,
@@ -28,6 +28,7 @@ import { sourcePlaybackRouter, sourceRouter } from '../../source';
 export const Root = ({ children }: { children: ReactNode }) => {
   const {
     checkForUpdates,
+    enabledSources,
     isLocalLibrary,
     downloadsMaxParallel,
     isConfigured,
@@ -80,14 +81,14 @@ export const Root = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // in local mode notifications derive from the public updates widget, so
     // they are fetched (and the badge recomputed) even while logged out
-    if (!(isSignedIn || isLocalLibrary) || !isInternetAvailable) {
+    if (!isConfigured || !enabledSources.includes('REZKA') || !(isSignedIn || isLocalLibrary) || !isInternetAvailable) {
       return () => {};
     }
 
     return runAfterStartup(() => {
-      fetchUserData();
+      void fetchUserData(true);
     });
-  }, [isSignedIn, isLocalLibrary, fetchUserData, isInternetAvailable]);
+  }, [enabledSources, isConfigured, isSignedIn, isLocalLibrary, fetchUserData, isInternetAvailable]);
 
   // Applied on every change: the cap is read when a download looks for a free
   // slot, so raising it lets already queued downloads start without a restart,

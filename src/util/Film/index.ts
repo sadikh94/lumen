@@ -52,6 +52,7 @@ export const filmToFilmCard = (film: FilmInterface): FilmCardInterface => ({
   externalIds: film.externalIds,
   sources: getRegisteredUnifiedFilm(film.link)?.sources,
   ratingSourceType: film.metadataSourceFilm ? ContentSource.REZKA
+    : film.link.startsWith('https://filmixapp.cyou/post/') ? ContentSource.FILMIX
     : film.link.startsWith('https://anixart-app.com/release/') ? ContentSource.ANIXART
     : /^https?:\/\/[^/]*\.zona\.im\//.test(film.link) ? ContentSource.ZONA : ContentSource.REZKA,
   ratingFilmId: film.metadataSourceFilm?.id

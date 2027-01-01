@@ -77,17 +77,18 @@ const loadEpisodes = async (film: FilmInterface, voice: FilmVoiceInterface) => {
   const episodes = (await requestAnixart(`/episode/${releaseId}/${voice.id}/${source.id}`)).episodes ?? [];
   return { source, episodes };
 };
-const videoByEpisode = async (film: FilmInterface, voice: FilmVoiceInterface, episodeId: string) => {
+const videoByEpisode = async (film: FilmInterface, voice: FilmVoiceInterface, episodeId?: string) => {
   if (film.isRestricted) throw new Error('Воспроизведение этого релиза отключено источником Anixart.');
   const { source, episodes } = await loadEpisodes(film, voice);
-  const selected = episodes.find((episode) => String(episode.position) === episodeId);
+  if (!episodes.length) throw new Error('Для этой озвучки нет доступных серий.');
+  const selected = episodeId === undefined ? episodes[0] : episodes.find((episode) => String(episode.position) === episodeId);
   if (!selected) throw new Error('Эта серия недоступна в выбранной озвучке.');
   const episode = selected.url ? selected : (await requestAnixart(`/episode/target/${anixartReleaseId(film.link)}/${source.id}/${selected.position}`)).episode ?? selected;
   if (!episode.url) throw new Error('Anixart не вернул ссылку серии.');
   if (episode.iframe) return getKodikVideo(episode.url);
   const url = new URL(episode.url);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid Anixart video URL');
-  return { streams: [{ url: url.href, quality: 'auto' }] };
+  return { streams: [{ url: url.href, quality: 'auto', headers: {} }] };
 };
 const AnixartPlaybackAdapter: SourcePlaybackAdapter = {
   source: ContentSource.ANIXART,
@@ -104,9 +105,7 @@ const AnixartPlaybackAdapter: SourcePlaybackAdapter = {
       episodes: episodes.map((episode) => ({ episodeId: String(episode.position), name: episode.name })) }] };
   },
   async getFilmStreamsByVoice(film, voice) {
-    const { episodes } = await loadEpisodes(film, voice);
-    if (!episodes.length) throw new Error('Для этой озвучки нет доступных серий.');
-    return videoByEpisode(film, voice, String(episodes[0].position));
+    return videoByEpisode(film, voice);
   },
   getFilmStreamsByEpisodeId(film, voice, _seasonId, episodeId) { return videoByEpisode(film, voice, episodeId); },
 };

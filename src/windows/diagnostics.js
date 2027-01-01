@@ -78,6 +78,22 @@ if (window.lumen.diagnostic) {
       navigate(PLAYER_SCREEN);
       return { title: film.title, voices: film.voices.length, streams: video.streams.length };
     },
+    async playbackCheck(query, year) {
+      const result = [];
+      for (const source of ['FILMIX', 'ZONA']) {
+        const adapter = sourceAdapters.find(item => item.source === source);
+        const cards = (await adapter.search(query, 1)).films;
+        const card = cards.find(c => c.title === query && c.subtitle.includes(String(year)));
+        if (!card) { result.push({source, missing: true}); continue; }
+        const film = await adapter.getFilm(card.link);
+        const playback = sourcePlaybackRouter.getAdapterForFilmLink(film.link);
+        const start = Date.now();
+        const partial = [];
+        const tracks = await playback.getFilmVoices(film, items => partial.push([Date.now() - start, items.length]));
+        result.push({source, partial, total: tracks.length, filmix: tracks.filter(v => v.id.startsWith('filmix:')).length});
+      }
+      return result;
+    },
     async sources(query) {
       return Promise.all(sourceAdapters.map(async adapter => {
         try {

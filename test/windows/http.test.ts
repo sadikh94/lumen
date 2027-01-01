@@ -16,6 +16,26 @@ test('Cancelling a Windows source request aborts the actual HTTP connection and 
   assert.equal(handlers.get('fetch:abort')!('probe'), false);
 });
 
+test('Filmix guest metadata uses native fetch without browser credentials', async t => {
+  const handlers = new Map<string, Function>();
+  const native = t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers, undefined);
+    return Response.json({ player_links: { movie: [{}] } });
+  });
+  const browser = t.mock.fn(async () => Response.json({}));
+  registerHttp({ handle: (name: string, fn: Function) => handlers.set(name, fn),
+    session: { defaultSession: { fetch: browser } } });
+  const query = { requestId: 'guest', method: 'GET', credentials: 'omit', headers: { Cookie: 'ignored' } };
+  const url = 'http://filmixapp.cyou/api/v2/post/123';
+  const result = await handlers.get('fetch')!({ ...query, url });
+  assert.equal(JSON.parse(Buffer.from(result.body, 'base64').toString()).player_links.movie.length, 1);
+  await handlers.get('fetch')!({ ...query, url: url.replace('.cyou', '.cyou.example.com') });
+  assert.equal(native.mock.callCount(), 1);
+  assert.equal(browser.mock.callCount(), 1);
+});
+
 test('Windows challenge requests preserve manual redirects and omit native cookies', async () => {
   const handlers = new Map<string, Function>(); let received: any;
   registerHttp({ manualFetch: async (_url: string, options: any) => { received = options; return new Response(null, {status:302,headers:{'set-cookie':'techaro.lol-anubis-auth=clearance; Path=/'}}); }, mediaHeaders: new Map(), handle: (name: string, fn: Function) => handlers.set(name, fn),

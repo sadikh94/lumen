@@ -239,8 +239,8 @@ export class SourceRouter {
       };
       const animation = card.type === FilmType.ANIME || card.type === FilmType.DONGHUA;
       const candidates = animation
-        ? [ContentSource.ANIXART, ContentSource.ZONA, ContentSource.REZKA]
-        : [ContentSource.ZONA, ContentSource.REZKA];
+        ? [ContentSource.ANIXART, ContentSource.ZONA, ContentSource.REZKA, ContentSource.FILMIX]
+        : [ContentSource.ZONA, ContentSource.REZKA, ContentSource.FILMIX];
       for (const source of candidates.filter(isSourceEnabled)) {
         const match = await this.getFilmForSource(seed, source, strict, true);
         if (match) return this.resolvePreferredCard({ ...card, link: match.link }, strict, options);
@@ -249,7 +249,7 @@ export class SourceRouter {
       return card;
     }
     const adapter = this.getAdapterForLink(card.link);
-    if (adapter?.source === ContentSource.ZONA || adapter?.source === ContentSource.ANIXART) {
+    if (adapter?.source === ContentSource.ZONA || adapter?.source === ContentSource.ANIXART || adapter?.source === ContentSource.FILMIX) {
       try {
         let details = await adapter.getFilm(card.link, options);
         if (details && adapter.source === ContentSource.ZONA
@@ -336,6 +336,7 @@ export class SourceRouter {
   getAdapterForLink(link: string): SourceAdapter | null {
     try {
       const url = new URL(link);
+      if (url.hostname === 'filmixapp.cyou') return this.getAdapter(ContentSource.FILMIX);
       if (url.hostname === 'anixart-app.com') return this.getAdapter(ContentSource.ANIXART);
 
       if (url.hostname === 'w1.zona.im' || url.hostname.endsWith('.zona.im')) {

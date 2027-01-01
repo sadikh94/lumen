@@ -2,6 +2,9 @@ import { Translations } from './en';
 
 /* eslint-disable max-len */
 const uk: Translations = {
+  'Filmix': 'Filmix',
+  'Filmix: blocked by the rights holder.': 'Filmix: перегляд заблоковано правовласником.',
+  'Catalog and playback. Search terms and titles are sent over unencrypted HTTP.': 'Каталог і озвучення. Запити й назви передаються через незашифрований HTTP.',
   'Enable Zona torrents': 'Контент Zona через торенти',
   'Show torrent-only titles. Playback uses a limited temporary buffer; use Downloads to keep a file.': 'Показувати контент, доступний лише через торенти. Буфер обмежений і очищується; для збереження використовуйте «Завантаження».',
   'Studio': 'Студія',

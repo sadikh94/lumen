@@ -78,7 +78,9 @@ export const useFilmRatings = (
       : enqueueRatingRequest(
       `${serviceType}:${cacheFilmId}`,
       async () => {
-        const ratings = ratingSourceType === ContentSource.REZKA && ratingFilmId
+        const ratings = ratingSourceType === ContentSource.FILMIX && ratingFilmId
+          ? await sourceRouter.getAdapter(ContentSource.FILMIX)?.getFilmRatings?.(ratingFilmId) ?? {}
+          : ratingSourceType === ContentSource.REZKA && ratingFilmId
           ? await RezkaSourceAdapter.getFilmRatings!(ratingFilmId)
           : ratingSourceType === ContentSource.ANIXART && ratingFilmId
             ? await sourceRouter.getAnixartExternalRatings(ratingFilmId)

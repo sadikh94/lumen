@@ -27,7 +27,7 @@ import { transformKey, TxKeyPath } from '.';
  */
 export function t(key: TxKeyPath, options?: TOptions): string {
   if (i18n.isInitialized) {
-    return i18nT(`general:${transformKey(key)}`, options);
+    return i18nT(transformKey(key), { ...options, ns: 'general' });
   }
 
   return key;

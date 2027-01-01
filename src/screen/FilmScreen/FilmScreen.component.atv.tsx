@@ -128,7 +128,7 @@ export function FilmScreenComponent({
   );
 
   const renderPlayButton = () => {
-    if (film.catalogOnly && !getGlobalConfig().zonaTorrentsEnabled && !film.metadataSourceFilm?.voices.length) return renderAction(Clock, t('No video available'), undefined, true);
+    if (film.catalogOnly && !getGlobalConfig().zonaTorrentsEnabled && !getGlobalConfig().filmixEnabled && !film.metadataSourceFilm?.voices.length) return renderAction(Clock, t('No video available'), undefined, true);
     const { isPendingRelease, isRestricted } = film;
 
     if (isPendingRelease) {

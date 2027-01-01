@@ -5,7 +5,8 @@ export function createTextTransport(fetcher: typeof fetch, concurrency = 3) {
     input: RequestInfo | URL,
     init: RequestInit = {},
     timeout = 15_000,
-    timeoutMessage = 'Источник не ответил вовремя. Повторите попытку.'
+    timeoutMessage = 'Источник не ответил вовремя. Повторите попытку.',
+    readOnlyForm = false,
   ): Promise<TextResult> => {
     const url = input instanceof Request ? input.url : input.toString();
     const host = new URL(url).origin;
@@ -32,11 +33,12 @@ export function createTextTransport(fetcher: typeof fetch, concurrency = 3) {
         if (state!.active < concurrency) start(); else state!.queue.push(start);
       }), aborted]);
       const method = (init.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      const canRetry = ['GET', 'HEAD'].includes(method) || (method === 'POST' && readOnlyForm);
       for (let attempt = 0; ; attempt++) {
         if (controller.signal.aborted) throw controller.signal.reason ?? new Error('Request aborted');
         const response = await Promise.race([fetcher(input, { ...init, signal: controller.signal }), aborted]);
         const text = await Promise.race([response.text(), aborted]);
-        if (attempt === 0 && ['GET', 'HEAD'].includes(method) && [502, 503, 504].includes(response.status)) {
+        if (attempt === 0 && canRetry && [500, 502, 503, 504].includes(response.status)) {
           await Promise.race([new Promise(resolve => setTimeout(resolve, 400 + Math.random() * 400)), aborted]);
           continue;
         }
@@ -55,10 +57,10 @@ export function createTextTransport(fetcher: typeof fetch, concurrency = 3) {
   const pending = new Map<string, Promise<TextResult>>();
 
   return (
-    input: RequestInfo | URL, init: RequestInit = {}, timeout?: number, message?: string
+    input: RequestInfo | URL, init: RequestInit = {}, timeout?: number, message?: string, readOnlyForm = false
   ): Promise<TextResult> => {
     if (input instanceof Request || init.signal || (init.method ?? 'GET').toUpperCase() !== 'GET') {
-      return execute(input, init, timeout, message);
+      return execute(input, init, timeout, message, readOnlyForm);
     }
     const headers = Array.from(new Headers(init.headers).entries()).sort(([a], [b]) => a.localeCompare(b));
     const key = JSON.stringify([

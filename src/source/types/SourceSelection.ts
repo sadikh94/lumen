@@ -11,6 +11,7 @@ export const enabledSourceKey = (): string => enabledSources().slice().sort().jo
 export const sourceForLink = (link: string): ContentSource => {
   try {
     const host = new URL(link).hostname;
+    if (host === 'filmixapp.cyou') return ContentSource.FILMIX;
     if (host === 'anixart-app.com') return ContentSource.ANIXART;
     if (host.endsWith('.zona.im')) return ContentSource.ZONA;
   } catch { /* Legacy Rezka links may be relative. */ }

@@ -75,7 +75,7 @@ test('Anixart voices, episode selection and direct streams use native IDs', asyn
     if (url.endsWith('/episode/999902')) return Response.json({ code: 0, types: [{ id: 991, name: 'Native dub' }] });
     if (url.endsWith('/episode/999902/991')) return Response.json({ code: 0, sources: [{ id: 992, name: 'Direct', episodes_count: 2 }] });
     if (url.includes('/episode/target/')) return Response.json({ code: 0, episode: { position: 2, url: 'https://video.test/episode2.m3u8', iframe: false } });
-    return Response.json({ code: 0, episodes: [{ position: 1, name: '1 серия' }, { position: 2, name: '2 серия' }] });
+    return Response.json({ code: 0, episodes: [{ position: 1, name: '1 серия', url: 'https://video.test/first.mp4' }, { position: 2, name: '2 серия' }] });
   };
   try {
     const film = anixartToFilm({ ...release, id: 999902 });
@@ -85,6 +85,11 @@ test('Anixart voices, episode selection and direct streams use native IDs', asyn
     const video = await Playback.getFilmStreamsByEpisodeId(film, voice, '1', '2');
     assert.equal(video.streams[0].url, 'https://video.test/episode2.m3u8');
     assert.ok(calls.some((url) => url.endsWith('/episode/target/999902/992/2')));
+    assert.deepEqual(video.streams[0].headers, {});
+    calls.length = 0;
+    const first = await Playback.getFilmStreamsByVoice(film, voice);
+    assert.equal(first.streams[0].url, 'https://video.test/first.mp4');
+    assert.ok(calls.length <= 2);
     const extras = supplementVoices(voices, [{ ...voices[0], id: '42' }, { ...voices[0], id: '43', title: 'Extra dub' }], 'Anixart');
     assert.equal(extras.length, 2);
     assert.equal(extras[0].title, 'Native dub (Anixart)');

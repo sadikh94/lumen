@@ -4,7 +4,6 @@ import {
   FirestoreDocument,
   PlayerVideoTrack,
   SavedTime,
-  SavedTimestamp,
   SavedTimeVoice,
 } from 'Component/Player/Player.type';
 import * as Device from 'expo-device';
@@ -225,39 +224,12 @@ export const getFirestoreVideoTime = (
   firestoreSavedTime: SavedTime | null,
   savedTime: SavedTime | null
 ) => {
-  if (!firestoreSavedTime && !savedTime) {
-    return null;
-  }
-
-  if (!savedTime) {
-    return getVideoTime(voice, firestoreSavedTime);
-  }
-
-  if (!firestoreSavedTime) {
-    return getVideoTime(voice, savedTime);
-  }
-
-  const voiceData = savedTime.voices[voice.id];
-  const firestoreVoiceData = firestoreSavedTime.voices[voice.id];
-
-  if (!voiceData && !firestoreVoiceData) {
-    return null;
-  }
-
-  if (!voiceData) {
-    return firestoreVoiceData?.timestamps[formatTimestampKey(voice)]?.time ?? 0;
-  }
-
-  if (!firestoreVoiceData) {
-    return voiceData?.timestamps[formatTimestampKey(voice)]?.time ?? 0;
-  }
-
-  const data = voiceData?.timestamps[formatTimestampKey(voice)] ?? {} as SavedTimestamp;
-  const firestoreData = firestoreVoiceData?.timestamps[formatTimestampKey(voice)] ?? {} as SavedTimestamp;
-
-  return firestoreData.deviceId !== data.deviceId
-    ? firestoreData.time
-    : data.time;
+  const key = formatTimestampKey(voice);
+  const remote = firestoreSavedTime?.voices?.[voice.id]?.timestamps?.[key];
+  const local = savedTime?.voices?.[voice.id]?.timestamps?.[key];
+  if (!remote || !Number.isFinite(remote.time) || remote.time <= 0) return null;
+  if (local && (remote.time === local.time || (remote.updatedAt ?? 0) <= (local.updatedAt ?? 0))) return null;
+  return remote.time;
 };
 
 export const updatePlayerQuality = (quality: string) => {

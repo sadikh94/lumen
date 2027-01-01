@@ -64,43 +64,34 @@ const injectedJavaScript = `
     };
   }
 
-  function findProvider() {
-    try {
-      var site = window['ru.zona.stream.site'];
-
-      if (!site ||
-          typeof site.createStreamsProvider !== 'function') {
-        return null;
+  async function waitForProvider() {
+    var key = 'ru.zona.stream.site';
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (!window[key]) {
+          var hint = document.getElementById('zona-loader-preload');
+          var url = new URL((hint && hint.getAttribute('href')) || '/loader.js', location.href);
+          if (url.origin !== location.origin) throw new Error('Unexpected Zona loader origin');
+          await new Promise(function(resolve, reject) {
+            var script = document.createElement('script');
+            script.src = url.href;
+            script.onload = resolve;
+            script.onerror = function() { script.remove(); reject(new Error('Zona loader unavailable')); };
+            document.head.appendChild(script);
+          });
+        }
+        provider = await window[key].createStreamsProvider({
+          getStreamDurationInMicroseconds: function() { return '1000000000'; }
+        });
+        if (!provider || typeof provider.getStreams !== 'function') throw new Error('Invalid Zona provider');
+        ready = true;
+        send({type: 'ready'});
+        return;
+      } catch (error) {
+        if (attempt) send({type: 'provider-error', error: safeString(error)});
+        else await new Promise(function(resolve) { setTimeout(resolve, 900); });
       }
-
-      return site.createStreamsProvider();
-    } catch (e) {
-      send({
-        type: 'provider-error',
-        error: safeString(e)
-      });
-
-      return null;
     }
-  }
-
-  function waitForProvider() {
-    if (provider) {
-      return;
-    }
-
-    provider = findProvider();
-
-    if (!provider) {
-      setTimeout(waitForProvider, 250);
-      return;
-    }
-
-    ready = true;
-
-    send({
-      type: 'ready'
-    });
   }
 
   function handleRequest(message) {
@@ -308,6 +299,12 @@ const ZonaStreamProvider = ({
       try {
         const message = JSON.parse(event.nativeEvent.data);
 
+        if (message?.type === 'provider-error') {
+          setZonaStreamWebViewReady(false);
+          onReadyChange?.(false);
+          rejectActiveZonaStreamRequest('Zona: ' + String(message.error || 'Provider unavailable'));
+          return;
+        }
         if (message?.type === 'ready') {
           setZonaStreamWebViewReady(true);
           onReadyChange?.(true);

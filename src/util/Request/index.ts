@@ -57,13 +57,14 @@ export const postFetch = (
   headers: HeadersInit,
   body: BodyInit,
   signal?: AbortSignal,
-  jar?: CookiesManager
+  jar?: CookiesManager,
+  readOnlyForm = false
 ): Promise<Response> => customFetch(uri, {
   method: 'POST',
   body,
   signal,
   headers,
-}, false, jar);
+}, false, jar, readOnlyForm);
 
 export const parseResponse = async (response: Response): Promise<string> => {
   const promiseResponse = await response;
@@ -140,10 +141,16 @@ export const executePostFormData = async (
       }
     });
 
+    // HDRezka also uses POST for lookups. Never replay other actions on these routes.
+    const path = new URL(uri).pathname.replace(/\/$/, '');
+    const readOnlyForm = path === '/engine/ajax/quick_content.php'
+      || path === '/engine/ajax/search.php'
+      || (path === '/ajax/get_cdn_series' && ['get_movie', 'get_stream', 'get_episodes'].includes(formData.action));
+
     const response = await postFetch(uri, {
         'Content-Type': 'multipart/form-data',
         ...headers,
-      }, formDataObject, signal, jar);
+      }, formDataObject, signal, jar, readOnlyForm);
 
     handleRequestError(response);
 

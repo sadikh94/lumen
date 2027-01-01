@@ -8,7 +8,11 @@ module.exports = ({ session, handle, manualFetch = require('./manual-fetch.cjs')
     pending.set(requestId, controller);
     try {
       const options = { method, headers, body: body || undefined, redirect: redirect || 'follow', credentials: credentials || 'same-origin', signal: controller.signal };
-      const response = redirect === 'manual'
+      const filmix = parsed.origin === 'http://filmixapp.cyou' && parsed.pathname.startsWith('/api/v2/')
+        && method === 'GET' && credentials === 'omit';
+      const response = filmix
+        ? await fetch(parsed.href, { signal: controller.signal, redirect: 'error', credentials: 'omit' })
+        : redirect === 'manual'
         ? await manualFetch(parsed.href, options)
         : await session.defaultSession.fetch(parsed.href, options);
       return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: Buffer.from(await response.arrayBuffer()).toString('base64') };

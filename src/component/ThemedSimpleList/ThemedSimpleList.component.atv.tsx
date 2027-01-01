@@ -74,6 +74,7 @@ const MemoizedListItem = memo(SimpleListItem);
 export const ThemedListComponent = ({
   data,
   header,
+  rowGap = 0,
   value,
   style,
   onChange,
@@ -81,7 +82,10 @@ export const ThemedListComponent = ({
   emptyComponent,
   searchComponent,
 }: ThemedSimpleListComponentProps) => {
-  const styles = useThemedStyles(componentStyles);
+  const baseStyles = useThemedStyles(componentStyles);
+  const styles = useMemo(() => rowGap ? {
+    ...baseStyles, item: { ...baseStyles.item, marginVertical: rowGap / 2 },
+  } : baseStyles, [baseStyles, rowGap]);
   const listRef = useRef<FlashListRef<ListItem>>(null);
   const hasScrolledRef = useRef(false);
   const { height: windowHeight } = useWindowDimensions();
@@ -184,7 +188,7 @@ export const ThemedListComponent = ({
   // both cuts the last row and starts scrolling its own content -- header
   // included -- as soon as a hidden child is focused or hovered.
   const viewportHeight = useMemo(() => {
-    const itemHeight = styles.item.height;
+    const itemHeight = styles.item.height + rowGap;
     const availableHeight = windowHeight * MAX_SCREEN_RATIO
       - (header ? styles.header.height : 0)
       - (searchComponent ? styles.search.height : 0);
@@ -195,7 +199,7 @@ export const ThemedListComponent = ({
     );
 
     return visibleItems * itemHeight;
-  }, [styles, header, searchComponent, windowHeight, data.length]);
+  }, [styles, rowGap, header, searchComponent, windowHeight, data.length]);
 
   // The row-aligned height only makes sense for the list itself -- with no data
   // it collapses to zero and would clip the empty component, which sizes itself.
@@ -211,8 +215,8 @@ export const ThemedListComponent = ({
   // (`layout.y - (viewport - item) * 0.5`), so the list starts out exactly where
   // that first focus wants it and nothing moves.
   const initialScrollIndexParams = useMemo(
-    () => ({ viewOffset: -(viewportHeight - styles.item.height) / 2 }),
-    [viewportHeight, styles]
+    () => ({ viewOffset: -(viewportHeight - styles.item.height - rowGap) / 2 }),
+    [viewportHeight, styles, rowGap]
   );
 
   const renderHeader = () => {

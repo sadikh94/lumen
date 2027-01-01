@@ -22,6 +22,7 @@ const SEARCH_SOURCES = [
   ContentSource.ANIXART,
   ContentSource.ZONA,
   ContentSource.REZKA,
+  ContentSource.FILMIX,
 ] as const;
 
 const queryStates = new Map<

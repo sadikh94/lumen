@@ -337,7 +337,7 @@ export function FilmScreenComponent({
   );
 
   const renderPlay = () => {
-    if (film.catalogOnly && !getGlobalConfig().zonaTorrentsEnabled && !film.metadataSourceFilm?.voices.length) return <Wrapper><ThemedText>{ t('This title is available as catalog information only.') }</ThemedText></Wrapper>;
+    if (film.catalogOnly && !getGlobalConfig().zonaTorrentsEnabled && !getGlobalConfig().filmixEnabled && !film.metadataSourceFilm?.voices.length) return <Wrapper><ThemedText>{ t('This title is available as catalog information only.') }</ThemedText></Wrapper>;
     const { isPendingRelease, isRestricted } = film;
 
     if (isPendingRelease) {

@@ -87,6 +87,7 @@ export function PlayerVideoSelectorComponent({
             value={ selectedVoice.identifier }
             onChange={ (item) => handleSelectVoice(item.value) }
             header={ t('Search voice') }
+            rowGap={ Platform.OS === 'web' ? 8 : 0 }
             inputStyle={ styles.voicesInput }
             style={ styles.voicesContainer }
             overlayRef={ voiceOverlayRef }
@@ -107,6 +108,7 @@ export function PlayerVideoSelectorComponent({
         value={ selectedVoice.identifier }
         onChange={ (item) => handleSelectVoice(item.value) }
         header={ t('Search voice') }
+        rowGap={ Platform.OS === 'web' ? 8 : 0 }
       />
     );
   };

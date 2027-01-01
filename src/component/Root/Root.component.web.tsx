@@ -15,10 +15,10 @@ export const Root = ({ children }: { children: ReactNode }) => {
   useSubtitleStyle();
   const { fetchUserData, isSignedIn } = useServiceContext();
   const { checkVersion } = useAppUpdaterContext();
-  const { isConfigured, isLocalLibrary, downloadsMaxParallel, checkForUpdates } = useConfigContext();
+  const { enabledSources, isConfigured, isLocalLibrary, downloadsMaxParallel, checkForUpdates } = useConfigContext();
   const { isInternetAvailable } = useNetworkContext();
   useEffect(() => { if (isConfigured && checkForUpdates && isInternetAvailable) return runAfterStartup(() => { void checkVersion(); }); return undefined; }, [isConfigured, checkForUpdates, checkVersion, isInternetAvailable]);
-  useEffect(() => { if (isConfigured && (isSignedIn || isLocalLibrary) && isInternetAvailable) return runAfterStartup(() => { void fetchUserData(); }); return undefined; }, [isConfigured, isSignedIn, isLocalLibrary, isInternetAvailable, fetchUserData]);
+  useEffect(() => { if (isConfigured && enabledSources.includes('REZKA') && (isSignedIn || isLocalLibrary) && isInternetAvailable) return runAfterStartup(() => { void fetchUserData(true); }); return undefined; }, [enabledSources, isConfigured, isSignedIn, isLocalLibrary, isInternetAvailable, fetchUserData]);
   useEffect(() => { setDownloaderConfig({ maxParallelDownloads: downloadsMaxParallel }); }, [downloadsMaxParallel]);
   useEffect(() => {
     void getExistingDownloadTasks().then(tasks => tasks.forEach(task => {

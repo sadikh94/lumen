@@ -17,6 +17,7 @@ import { ListItem, ThemedSimpleListComponentProps } from './ThemedSimpleList.typ
 export const ThemedListComponent = ({
   data,
   header,
+  rowGap = 0,
   value,
   style,
   onChange,
@@ -24,7 +25,10 @@ export const ThemedListComponent = ({
   emptyComponent,
   searchComponent,
 }: ThemedSimpleListComponentProps) => {
-  const styles = useThemedStyles(componentStyles);
+  const baseStyles = useThemedStyles(componentStyles);
+  const styles = useMemo(() => rowGap ? {
+    ...baseStyles, item: { ...baseStyles.item, marginVertical: rowGap / 2 },
+  } : baseStyles, [baseStyles, rowGap]);
   const isLandscape = useLandscape();
   const { height: windowHeight } = useWindowDimensions();
 
@@ -35,7 +39,7 @@ export const ThemedListComponent = ({
   // header. Anything taller is clipped by the overlay wrapping the list, and a
   // clipped ancestor cuts the last row with no way to scroll it into view.
   const viewportHeight = useMemo(() => {
-    const itemHeight = styles.item.height;
+    const itemHeight = styles.item.height + rowGap;
     const availableHeight = windowHeight * MAX_SCREEN_RATIO
       - (header ? styles.header.height + styles.header.marginBottom : 0)
       - (searchComponent ? styles.search.height : 0);
@@ -46,7 +50,7 @@ export const ThemedListComponent = ({
     );
 
     return visibleItems * itemHeight;
-  }, [styles, header, searchComponent, windowHeight, isLandscape, data.length]);
+  }, [styles, rowGap, header, searchComponent, windowHeight, isLandscape, data.length]);
 
   // The row-aligned height only makes sense for the list itself -- with no data
   // it collapses to zero and would clip the empty component, which sizes itself.
@@ -60,8 +64,8 @@ export const ThemedListComponent = ({
   // `viewPosition: 0.5` (`layout.y - (viewport - item) * 0.5`), so the list
   // opens with the current value centred instead.
   const initialScrollIndexParams = useMemo(
-    () => ({ viewOffset: -(viewportHeight - styles.item.height) / 2 }),
-    [viewportHeight, styles]
+    () => ({ viewOffset: -(viewportHeight - styles.item.height - rowGap) / 2 }),
+    [viewportHeight, styles, rowGap]
   );
 
   const renderHeader = () => {

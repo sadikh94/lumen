@@ -11,7 +11,7 @@ import FolderCog from 'lucide-react-native/icons/folder-cog';
 import MonitorCog from 'lucide-react-native/icons/monitor-cog';
 import UserCog from 'lucide-react-native/icons/user-cog';
 import { useCallback, useState } from 'react';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { View } from 'react-native';
 
 import { BaseSlide } from './Slides/BaseSlide';
 import { CDNSlide } from './Slides/CDNSlide';
@@ -108,17 +108,11 @@ export const WelcomeScreenComponent = () => {
     // horizontal margins outside the backdrop -- undimmed strips down the sides.
     <Portal.Host>
       <ThemedSafeArea edges={ ['top', 'bottom', 'left', 'right'] }>
-        <Animated.View
-          key={ currentSlide }
-          entering={ FadeIn }
-          exiting={ FadeOut }
-          layout={ LinearTransition }
-          style={ styles.page }
-        >
+        <View style={ styles.page } collapsable={ false }>
           <Wrapper style={ styles.wrapper }>
             { renderCurrentSlide() }
           </Wrapper>
-        </Animated.View>
+        </View>
       </ThemedSafeArea>
     </Portal.Host>
   );

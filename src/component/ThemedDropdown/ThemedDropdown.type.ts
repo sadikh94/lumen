@@ -13,6 +13,7 @@ export type ThemedDropdownContainerProps = {
   data: DropdownItem[],
   value?: string,
   header?: string;
+  rowGap?: number;
   inputStyle?: StyleProp<ViewStyle>;
   asOverlay?: boolean;
   overlayRef?: RefObject<ThemedOverlayRef | null>;

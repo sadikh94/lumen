@@ -200,6 +200,11 @@ export function PlayerContainer({
   const streamRecoveryRef = useRef(false);
   // prevents foreground stream recovery from racing another source replacement
   const firestoreSavedTimeRef = useRef(false);
+  const sourceRevision = useRef(0);
+  const seekRevision = useRef(0);
+  useEffect(() => () => {
+    sourceRevision.current++;
+  }, []);
   const firestoreDb = useMemo(() => (
     isFirestore && isSignedIn && !isOffline && !isLocalLibrary && !isLive
       ? collection(getFirestore(), FIRESTORE_DB) as CollectionReference<FirestoreDocument>
@@ -243,14 +248,15 @@ export function PlayerContainer({
     }
 
     firestoreSavedTimeRef.current = true;
-    const fireStoreSavedTime = await getFirestoreSavedTime(film, profile, firestoreDb);
-
-    if (fireStoreSavedTime) {
-      const time = getFirestoreVideoTime(selectedVoice, fireStoreSavedTime, savedTime);
-
-      if (time) {
-        p.currentTime = time;
-      }
+    const source = sourceRevision.current;
+    const seek = seekRevision.current;
+    try {
+      const remote = await getFirestoreSavedTime(film, profile, firestoreDb);
+      if (source !== sourceRevision.current || seek !== seekRevision.current || startedPlayerRef.current !== p) return;
+      const time = getFirestoreVideoTime(selectedVoice, remote, savedTime);
+      if (time && Math.abs(time - p.currentTime) > 2) applyPlayerTime(p, time);
+    } catch {
+      // A missing cloud checkpoint must not interrupt local playback.
     }
   }, [firestoreDb, profile, film, selectedVoice]);
 
@@ -263,7 +269,7 @@ export function PlayerContainer({
     }
 
     const streams = videoArg.streams;
-    if (isLive) {
+    if (isLive || videoArg.directPlayback) {
       const selected = qualityArg === AUTO_QUALITY.value ? streams[streams.length - 1]
         : getPlayerStream(videoArg, getQualityFromStreams(videoArg, qualityArg));
 
@@ -308,7 +314,7 @@ export function PlayerContainer({
         (stream) => JSON.stringify(stream.headers ?? null) === JSON.stringify(firstHeaders ?? null),
       );
 
-      if (!isLive && headersAreCompatible
+      if (!isLive && !video.directPlayback && headersAreCompatible
         && sourcePlaybackRouter.getAdapterForFilmLink(film.link)?.source !== ContentSource.ZONA) {
         return createMasterPlaylist(video.streams).uri;
       }
@@ -577,7 +583,7 @@ export function PlayerContainer({
     const headersAreCompatible = videoArg.streams.every(
       (stream) => JSON.stringify(stream.headers ?? null) === JSON.stringify(firstHeaders ?? null),
     );
-    const newStream = qualityArg === AUTO_QUALITY.value && !isOffline && !isLive && headersAreCompatible
+    const newStream = qualityArg === AUTO_QUALITY.value && !isOffline && !isLive && !videoArg.directPlayback && headersAreCompatible
       && sourcePlaybackRouter.getAdapterForFilmLink(film.link)?.source !== ContentSource.ZONA
       ? { url: createMasterPlaylist(videoArg.streams).uri, quality: qualityArg }
       : qualityArg === AUTO_QUALITY.value && !isOffline
@@ -589,6 +595,7 @@ export function PlayerContainer({
       return;
     }
 
+    const revision = ++sourceRevision.current;
     const newVoice = voiceArg || selectedVoice;
     // replacing a source re-prepares the player from zero: it neither restores
     // the position nor resumes on its own. The position is read back the same
@@ -602,6 +609,7 @@ export function PlayerContainer({
       buildVideoSource(newStream.url, newStream.quality, videoArg, newVoice)
     )
       .then(() => {
+        if (revision !== sourceRevision.current || startedPlayerRef.current !== player) return;
         if (resumeTime > 0) {
           // the property setter seeks unconditionally, `seekTo` clamps against
           // a duration the freshly prepared source does not report yet
@@ -1062,6 +1070,7 @@ export function PlayerContainer({
 
     updateProgressStatus(newTime, bufferedPosition.current, getDuration(), player.rate);
 
+    seekRevision.current++;
     player.seekTo(newTime);
   }, [calculateCurrentTime, getDuration, updateProgressStatus, player, isLive]);
 
@@ -1074,6 +1083,7 @@ export function PlayerContainer({
 
     updateProgressStatus(newTime, bufferedPosition.current, duration, player.rate);
 
+    seekRevision.current++;
     player.seekBy(seekTime);
   };
 

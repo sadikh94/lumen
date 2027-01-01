@@ -19,6 +19,16 @@ test('a request waiting for Zona runtime readiness times out instead of hanging 
     await assertion;
   } finally { unregister(); globalThis.setTimeout = set; globalThis.clearTimeout = clear; }
 });
+test('failed Zona loader releases the pending selector before the timeout', async () => {
+  const unregister = registerZonaProviderBridge();
+  try {
+    setZonaStreamWebViewReady(false);
+    const result = requestZonaStreamsFromProvider({ kinopoiskId: 430, episodeKey: null });
+    rejectActiveZonaStreamRequest('loader failed');
+    await assert.rejects(result, /loader failed/);
+  } finally { unregister(); }
+});
+
 test('dispatch clears the waiting timer and native stream result still resolves normally', async () => {
   const set = globalThis.setTimeout, clear = globalThis.clearTimeout;
   const callbacks = new Map<number, () => void>();

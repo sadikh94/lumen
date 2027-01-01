@@ -58,6 +58,7 @@ const LOCAL_ONLY_SETTINGS = new Set<keyof DeviceConfigType>([
   'downloadsPath',
   'downloadsMaxParallel',
   'strictConnectionCheck',
+  'filmixEnabled',
   'zonaTorrentsEnabled',
 ]);
 

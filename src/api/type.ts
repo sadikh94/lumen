@@ -79,7 +79,7 @@ export interface ApiInterface {
   getCDN: () => string;
   getHeaders: (includeHeaders?: boolean, guest?: boolean) => Record<string, string>;
   validateGuest: () => Promise<void>;
-  validateUrl: (url: string) => Promise<void>;
+  validateUrl: (url: string, guest?: boolean, mirror?: boolean) => Promise<void>;
   modifyCDN: (streams: FilmStreamInterface[]) => FilmStreamInterface[];
   getRequest: (query: string, variables?: Variables, options?: { background?: boolean; video?: boolean }) => Promise<string>;
 

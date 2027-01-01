@@ -41,6 +41,16 @@ test('403 cancels queued reads and prevents network requests until cooldown expi
   now += 300_000;
   assert.equal(await queue.run('resume', async () => 'ready'), 'ready');
 });
+test('a rejected mirror does not cancel or block a different configured origin', async () => {
+  const queue = new RezkaReadQueue(0);
+  const failed = queue.run('read', async () => { throw new SourceBlockedError('blocked'); }, false, undefined, 'a');
+  const other = queue.run('read', async () => 'ok', false, undefined, 'b');
+  await assert.rejects(failed, SourceBlockedError);
+  assert.equal(await other, 'ok');
+  await assert.rejects(queue.run('new', async () => 'wrong', false, undefined, 'a'), SourceBlockedError);
+  assert.equal(await queue.run('new', async () => 'ok', false, undefined, 'b'), 'ok');
+});
+
 test('only the latest queued search suggestion is sent to the source', async () => {
   const queue = new RezkaReadQueue(0);
   let release!: (value: string) => void;

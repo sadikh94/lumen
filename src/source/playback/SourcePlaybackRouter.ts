@@ -21,6 +21,7 @@ export class SourcePlaybackRouter {
     if (!isSourceEnabled(sourceForLink(link))) throw new Error('Content source is disabled in settings');
     try {
       const url = new URL(link);
+      if (url.hostname === 'filmixapp.cyou') return this.getAdapter(ContentSource.FILMIX);
       if (url.hostname === 'anixart-app.com') return this.getAdapter(ContentSource.ANIXART);
 
       if (
@@ -33,6 +34,6 @@ export class SourcePlaybackRouter {
       return null;
     }
 
-    return null;
+    return isSourceEnabled(ContentSource.FILMIX) ? this.getAdapter(ContentSource.REZKA) : null;
   }
 }

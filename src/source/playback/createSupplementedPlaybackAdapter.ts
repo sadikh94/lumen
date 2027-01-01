@@ -38,8 +38,10 @@ export const createSupplementedPlaybackAdapter = (
   };
   return {
     source: zona.source,
-    async getFilmVoices(film) {
-      const key = film.link + ':' + Boolean(film.metadataSourceFilm?.voices.length) + ':' + cacheVariant();
+    async getFilmVoices(film, onProgress) {
+      const extras = isSourceEnabled(ContentSource.REZKA) ? film.metadataSourceFilm?.voices ?? [] : [];
+      if (extras.length) onProgress?.(supplementVoices([], extras, sourceName));
+      const key = film.link + ':' + cacheVariant();
       const cached = film.catalogOnly ? undefined : discovery.get(key);
       let value = cached && Date.now() - cached.time < 60_000 ? cached.value : undefined;
       let nativeError: unknown;
@@ -48,9 +50,10 @@ export const createSupplementedPlaybackAdapter = (
           if (!voices.length) discovery.delete(key);
           return voices;
         });
+        if (discovery.size >= 60) discovery.delete(discovery.keys().next().value!);
         discovery.set(key, { time: Date.now(), value });
       }
-      const result = supplementVoices(await value, isSourceEnabled(ContentSource.REZKA) ? film.metadataSourceFilm?.voices ?? [] : [], sourceName);
+      const result = supplementVoices(await value, extras, sourceName);
       if (!result.length) throw nativeError instanceof Error ? nativeError : new Error('No playable voices found');
       return result;
     },    async getFilmSeasons(film, voice) {

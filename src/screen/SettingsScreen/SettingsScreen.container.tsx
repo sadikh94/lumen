@@ -181,34 +181,34 @@ export function SettingsScreenContainer() {
   }, [reLogin, updateOfficialMode]);
 
   const onProviderChange = useCallback(async (value: string) => {
-    const prevProvider = provider;
-    const prevOfficialMode = officialMode;
-
-    setProvider(value);
-    updateOfficialMode(false);
-
+    const keepOfficial = officialMode && (currentService.isSignedIn() || config.guestVideos);
+    let changed = false;
     try {
-      await validateUrl(value);
-
-      updateProvider(value);
-
-      if (!prevOfficialMode) {
-        await reLogin();
+      const input = value.trim();
+      const address = /^https?:\/\//i.test(input) ? input : 'https://' + input;
+      if (!input || (/^[a-z][a-z0-9+.-]*:\/\//i.test(input) && !/^https?:\/\//i.test(input))) {
+        throw new Error(t('Invalid URL'));
       }
+      await currentService.validateUrl(address, keepOfficial && config.guestVideos, true);
+      const origin = new URL(address).origin;
+      await updateProvider(origin);
+      changed = true;
+      if (!keepOfficial) {
+        updateOfficialMode(false);
+        if (!officialMode) await reLogin();
+        setOfficialMode(false);
+      }
+      setProvider(origin);
+      return true;
     } catch (error) {
+      if (changed) {
+        await updateProvider(provider);
+        updateOfficialMode(officialMode);
+      }
       NotificationStore.displayError(error as Error);
-
-      setProvider(prevProvider);
-      updateProvider(prevProvider);
-      updateOfficialMode(prevOfficialMode);
-
       return false;
-    } finally {
-      updateOfficialMode(prevOfficialMode);
     }
-
-    return true;
-  }, [officialMode, provider, reLogin, updateOfficialMode, updateProvider, validateUrl]);
+  }, [config.guestVideos, currentService, officialMode, provider, reLogin, updateOfficialMode, updateProvider]);
 
   const onOfficialShareLinkChange = useCallback((value: string) => {
     setOfficialShareLink(value);

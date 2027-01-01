@@ -186,6 +186,7 @@ const mergeSources = (
   target: UnifiedFilm,
   incoming: UnifiedFilm,
 ): void => {
+  if (!target.poster && incoming.poster) target.poster = incoming.poster;
   if (!target.ratings && incoming.ratings) {
     target.ratings = { ...incoming.ratings };
   } else if (target.ratings && incoming.ratings) {
