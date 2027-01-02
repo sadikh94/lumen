@@ -18,6 +18,7 @@ import { SettingMultiSelect } from 'Component/SettingMultiSelect';
 import { SettingSelect } from 'Component/SettingSelect';
 import { SettingSwitch } from 'Component/SettingSwitch';
 import { SettingText } from 'Component/SettingText';
+import { showLicense } from 'Util/App/license';
 import { ThemedScrollView } from 'Component/ThemedScrollView';
 import { useThemedStyles } from 'Hooks/useThemedStyles';
 import { useCloudSyncContext } from 'Context/CloudSyncContext';
@@ -1080,6 +1081,12 @@ export function SettingsScreenComponent({
         IconComponent={ GithubIcon }
         imageLink={ require('../../../assets/images/github-qr.png') }
         onPress={ () => openLinkInBrowser(GITHUB_LINK) }
+      />
+      <SettingText
+        title='MIT License'
+        subtitle='Copyright (c) 2025 falcofemoralis'
+        IconComponent={ Info }
+        onPress={ showLicense }
       />
       <SettingText
         title={ t('App version') }

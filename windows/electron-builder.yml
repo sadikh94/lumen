@@ -7,6 +7,7 @@ productName: Lumen
 directories:
   output: dist/windows-portable
 files:
+  - LICENSE
   - windows/*.cjs
   - windows/lumen.ico
   - windows/torrent-engine/TorrServer.exe

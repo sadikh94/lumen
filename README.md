@@ -1,6 +1,6 @@
 # Lumen
 
-Это доработанная версия Lumen с расширенным функционалом. Она объединяет каталоги Zona, HDRezka, Anixart и Filmix в одном приложении для Android, Android TV, Google TV и Windows 11 x64. В этом [форке](https://github.com/sadikh94/lumen) можно искать фильмы и сериалы сразу в нескольких источниках, менять озвучку и продолжать просмотр на другом устройстве.
+Это доработанная версия Lumen с расширенным функционалом. Она объединяет каталоги Zona, HDRezka, Anixart и Filmix в одном приложении для Android, Android TV, Google TV и Windows 11 x64. В [Lumen](https://github.com/sadikh94/lumen) можно искать фильмы и сериалы сразу в нескольких источниках, менять озвучку и продолжать просмотр на другом устройстве.
 
 [Скачать последнюю версию](https://github.com/sadikh94/lumen/releases/latest) · [Все релизы](https://github.com/sadikh94/lumen/releases) · [Сборка для Windows](windows/README.md)
 
@@ -82,4 +82,4 @@ Lumen 2.5 · Эмулятор Android TV 13 · 1920 × 1080
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE) · Copyright (c) 2025 falcofemoralis. Оригинальный проект [falcofemoralis/lumen](https://github.com/falcofemoralis/lumen). Доработанную версию поддерживает [sadikh94](https://github.com/sadikh94).
